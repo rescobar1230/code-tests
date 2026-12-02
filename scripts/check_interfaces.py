@@ -56,6 +56,10 @@ def _api(tree: ast.Module) -> dict[str, str]:
                 if isinstance(child, ast.AnnAssign) and isinstance(child.target, ast.Name):
                     if _visible(child.target.id):
                         api[f"field {node.name}.{child.target.id}"] = ast.unparse(child.annotation)
+                elif isinstance(child, ast.Assign):
+                    for target in child.targets:
+                        if isinstance(target, ast.Name) and _visible(target.id):
+                            api[f"field {node.name}.{target.id}"] = ast.unparse(child.value)
                 elif isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
                     if not _visible(child.name):
                         continue

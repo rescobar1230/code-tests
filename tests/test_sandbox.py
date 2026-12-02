@@ -33,7 +33,7 @@ EDIT_OK_SPEC = ProbeSpec(
 ENV = dict(os.environ)
 
 
-def _docker(*args: str) -> subprocess.CompletedProcess[str]:
+def _docker_raw(*args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         ["docker", *args],
         check=False,
@@ -43,6 +43,26 @@ def _docker(*args: str) -> subprocess.CompletedProcess[str]:
         errors="replace",
         timeout=120,
     )
+
+
+def _docker(*args: str) -> subprocess.CompletedProcess[str]:
+    result = _docker_raw(*args)
+    assert result.returncode == 0, result.stderr
+    return result
+
+
+def _host_process_args() -> str:
+    result = subprocess.run(
+        ["ps", "-eo", "args"],
+        check=False,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=60,
+    )
+    assert result.returncode == 0, result.stderr
+    return result.stdout
 
 
 def _sbx(run_id: str, tmp_path: Path) -> Sandbox:
@@ -143,8 +163,9 @@ def test_sbx_06_enter_creates_layout_and_containers(
     harness_image: None,
 ) -> None:
     paths = RunPaths.under(tmp_path / "sbx-06")
-    with _sbx("sbx-06", tmp_path) as sandbox:
-        assert sandbox is not None
+    sandbox = _sbx("sbx-06", tmp_path)
+    with sandbox as entered:
+        assert entered is sandbox
         assert paths.worktree.is_dir()
         assert paths.home.is_dir()
         assert paths.ca_dir.is_dir()
@@ -326,6 +347,7 @@ def test_sbx_14_secret_never_appears_in_process_arguments(
     )
     results: list[ExecResult] = []
     lines: list[str] = []
+    seen = False
 
     def run() -> None:
         with _sbx("sbx-14", tmp_path) as sandbox:
@@ -336,9 +358,20 @@ def test_sbx_14_secret_never_appears_in_process_arguments(
     thread = threading.Thread(target=run)
     thread.start()
     while thread.is_alive():
-        lines.append(_docker("ps", "-eo", "args").stdout)
+        lines.append(_host_process_args())
+        names = _docker(
+            "ps",
+            "--filter",
+            "name=bench-sbx-14-harness",
+            "--format",
+            "{{.Names}}",
+        ).stdout.split()
+        if "bench-sbx-14-harness" in names:
+            seen = True
+            break
         time.sleep(0.2)
     thread.join()
+    assert seen
     assert not any("s3cr3t-witness" in line for line in lines)
     assert results[0].exit_code == 0
 
@@ -590,9 +623,10 @@ def test_sbx_28_ensure_harness_image_builds_once_and_is_a_no_op(
 ) -> None:
     monkeypatch.setattr(bench.sandbox, "HARNESS_IMAGE", "bench-harness:sbx-28")
     try:
-        _docker("rmi", "-f", "bench-harness:sbx-28")
-        ensure_harness_image(repo_root())
-        assert _docker("image", "inspect", "bench-harness:sbx-28").returncode == 0
+        _docker_raw("rmi", "-f", "bench-harness:sbx-28")
+        first: object = ensure_harness_image(repo_root())  # type: ignore[func-returns-value]
+        assert first is None
+        assert _docker_raw("image", "inspect", "bench-harness:sbx-28").returncode == 0
         result = _docker(
             "run",
             "--rm",
@@ -608,9 +642,10 @@ def test_sbx_28_ensure_harness_image_builds_once_and_is_a_no_op(
         )
         empty = tmp_path / "empty"
         empty.mkdir()
-        ensure_harness_image(empty)
+        second: object = ensure_harness_image(empty)  # type: ignore[func-returns-value]
+        assert second is None
     finally:
-        _docker("rmi", "-f", "bench-harness:sbx-28")
+        _docker_raw("rmi", "-f", "bench-harness:sbx-28")
 
 
 @pytest.mark.docker
@@ -636,4 +671,4 @@ def test_sbx_29_ensure_harness_image_reports_build_errors(
     with pytest.raises(SandboxError) as excinfo:
         ensure_harness_image(bad)
     assert "build" in str(excinfo.value)
-    assert _docker("image", "inspect", "bench-harness:sbx-29").returncode == 1
+    assert _docker_raw("image", "inspect", "bench-harness:sbx-29").returncode == 1

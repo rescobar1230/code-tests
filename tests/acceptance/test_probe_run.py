@@ -7,7 +7,6 @@ import json
 import os
 import subprocess
 import time
-from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 
@@ -45,15 +44,12 @@ def _sub_env(tmp_path: Path, runs_dir: Path) -> dict[str, str]:
         "BENCH_RUNS_DIR": str(runs_dir),
         "BENCH_DOCKER_TESTS": "1",
     }
-    if "CLAUDE_CODE_OAUTH_TOKEN" in os.environ:
-        environ["CLAUDE_CODE_OAUTH_TOKEN"] = os.environ["CLAUDE_CODE_OAUTH_TOKEN"]
     return environ
 
 
 def _run(
     args: list[str],
     runs_dir: Path,
-    clock: Callable[[], datetime],
     adapter: FakeAdapter,
 ) -> tuple[int, io.StringIO, io.StringIO]:
     out = io.StringIO()
@@ -64,7 +60,6 @@ def _run(
         out,
         err,
         {"fake": adapter},
-        clock,
     )
     return code, out, err
 
@@ -88,7 +83,7 @@ def _record(run_dir: Path) -> dict[str, object]:
 
 
 def _docker(*args: str) -> str:
-    return subprocess.run(
+    result = subprocess.run(
         ["docker", *args],
         check=False,
         capture_output=True,
@@ -96,7 +91,9 @@ def _docker(*args: str) -> str:
         encoding="utf-8",
         errors="replace",
         timeout=60,
-    ).stdout.strip()
+    )
+    assert result.returncode == 0, result.stderr
+    return result.stdout.strip()
 
 
 def _assert_no_bench_resources() -> None:
@@ -112,12 +109,9 @@ class _BrokenOut(io.StringIO):
 @pytest.mark.docker
 def test_a01_suite_runs_all_probes(
     runs_dir: Path,
-    clock: Callable[[], datetime],
     harness_image: None,
 ) -> None:
-    code, out, err = _run(
-        ["run", "--probes", "--harness", "fake"], runs_dir, clock, FakeAdapter("edit")
-    )
+    code, out, err = _run(["run", "--probes", "--harness", "fake"], runs_dir, FakeAdapter("edit"))
     assert code == 0
     suite = _suite_dir(runs_dir)
     assert (suite / "edit-ok-r1" / "run.json").is_file()
@@ -130,13 +124,11 @@ def test_a01_suite_runs_all_probes(
 @pytest.mark.docker
 def test_a02_single_probe_creates_one_run(
     runs_dir: Path,
-    clock: Callable[[], datetime],
     harness_image: None,
 ) -> None:
     code, _out, _err = _run(
         ["run", "--probe", "edit-ok", "--harness", "fake"],
         runs_dir,
-        clock,
         FakeAdapter("edit"),
     )
     assert code == 0
@@ -151,7 +143,6 @@ def test_a02_single_probe_creates_one_run(
 @pytest.mark.docker
 def test_a03_probe_fixture_is_unchanged(
     runs_dir: Path,
-    clock: Callable[[], datetime],
     harness_image: None,
 ) -> None:
     fixture = TEST_CATALOG / "probes" / "edit-ok" / "fixture"
@@ -159,7 +150,6 @@ def test_a03_probe_fixture_is_unchanged(
     code, _out, _err = _run(
         ["run", "--probe", "edit-ok", "--harness", "fake"],
         runs_dir,
-        clock,
         FakeAdapter("edit"),
     )
     assert code == 0
@@ -171,7 +161,6 @@ def test_a03_probe_fixture_is_unchanged(
 @pytest.mark.docker
 def test_a04_runs_do_not_share_worktree(
     tmp_path: Path,
-    clock: Callable[[], datetime],
     harness_image: None,
 ) -> None:
     first_runs = tmp_path / "runs1"
@@ -181,13 +170,11 @@ def test_a04_runs_do_not_share_worktree(
     first_code, _out, _err = _run(
         ["run", "--probe", "edit-ok", "--harness", "fake"],
         first_runs,
-        clock,
         FakeAdapter("edit"),
     )
     second_code, _out, _err = _run(
         ["run", "--probe", "edit-ok", "--harness", "fake"],
         second_runs,
-        clock,
         FakeAdapter("edit"),
     )
     assert first_code == 0
@@ -206,13 +193,11 @@ def test_a04_runs_do_not_share_worktree(
 @pytest.mark.docker
 def test_a05_passing_run_records_check(
     runs_dir: Path,
-    clock: Callable[[], datetime],
     harness_image: None,
 ) -> None:
     code, _out, _err = _run(
         ["run", "--probe", "edit-ok", "--harness", "fake"],
         runs_dir,
-        clock,
         FakeAdapter("edit"),
     )
     assert code == 0
@@ -227,13 +212,11 @@ def test_a05_passing_run_records_check(
 @pytest.mark.docker
 def test_a06_failed_harness_still_exits_zero(
     runs_dir: Path,
-    clock: Callable[[], datetime],
     harness_image: None,
 ) -> None:
     code, _out, _err = _run(
         ["run", "--probe", "edit-ok", "--harness", "fake"],
         runs_dir,
-        clock,
         FakeAdapter("fail"),
     )
     assert code == 0
@@ -246,14 +229,12 @@ def test_a06_failed_harness_still_exits_zero(
 @pytest.mark.docker
 def test_a07_cap_records_timeout(
     runs_dir: Path,
-    clock: Callable[[], datetime],
     harness_image: None,
 ) -> None:
     started = time.monotonic()
     code, _out, _err = _run(
         ["run", "--probe", "slow", "--harness", "fake"],
         runs_dir,
-        clock,
         FakeAdapter("sleep"),
     )
     assert time.monotonic() - started < 60
@@ -267,13 +248,11 @@ def test_a07_cap_records_timeout(
 @pytest.mark.docker
 def test_a08_egress_has_one_record_per_request(
     runs_dir: Path,
-    clock: Callable[[], datetime],
     harness_image: None,
 ) -> None:
     code, _out, _err = _run(
         ["run", "--probe", "edit-ok", "--harness", "fake"],
         runs_dir,
-        clock,
         FakeAdapter("edit"),
     )
     assert code == 0
@@ -289,13 +268,11 @@ def test_a08_egress_has_one_record_per_request(
 @pytest.mark.docker
 def test_a09_telemetry_headline_is_recorded(
     runs_dir: Path,
-    clock: Callable[[], datetime],
     harness_image: None,
 ) -> None:
     code, _out, _err = _run(
         ["run", "--probe", "edit-ok", "--harness", "fake"],
         runs_dir,
-        clock,
         FakeAdapter("edit"),
     )
     assert code == 0
@@ -312,7 +289,6 @@ def test_a09_telemetry_headline_is_recorded(
 @pytest.mark.docker
 def test_a10_witness_secret_reaches_container_but_not_disk(
     runs_dir: Path,
-    clock: Callable[[], datetime],
     harness_image: None,
 ) -> None:
     out = io.StringIO()
@@ -323,12 +299,11 @@ def test_a10_witness_secret_reaches_container_but_not_disk(
         out,
         err,
         {"fake": FakeAdapter("edit", witness_secret="BENCH_WITNESS")},  # noqa: S106
-        clock,
     )
     assert code == 0
     suite = _suite_dir(runs_dir)
     run_dir = _run_dir(runs_dir)
-    assert (run_dir / "worktree" / "secret-seen").read_text(encoding="utf-8") == "yes\n"
+    assert (run_dir / "worktree" / "secret-seen").read_text(encoding="utf-8").strip() == "yes"
     for path in suite.rglob("*"):
         if path.is_file():
             assert b"s3cr3t-witness" not in path.read_bytes()
@@ -337,7 +312,6 @@ def test_a10_witness_secret_reaches_container_but_not_disk(
 @pytest.mark.docker
 def test_a11_missing_secret_stops_before_any_run(
     runs_dir: Path,
-    clock: Callable[[], datetime],
     harness_image: None,
 ) -> None:
     out = io.StringIO()
@@ -348,7 +322,6 @@ def test_a11_missing_secret_stops_before_any_run(
         out,
         err,
         {"fake": FakeAdapter("edit", witness_secret="BENCH_WITNESS")},  # noqa: S106
-        clock,
     )
     assert code == 1
     lines = err.getvalue().splitlines()
@@ -361,12 +334,9 @@ def test_a11_missing_secret_stops_before_any_run(
 @pytest.mark.docker
 def test_a12_suite_leaves_no_containers_or_networks(
     runs_dir: Path,
-    clock: Callable[[], datetime],
     harness_image: None,
 ) -> None:
-    code, _out, _err = _run(
-        ["run", "--probes", "--harness", "fake"], runs_dir, clock, FakeAdapter("edit")
-    )
+    code, _out, _err = _run(["run", "--probes", "--harness", "fake"], runs_dir, FakeAdapter("edit"))
     assert code == 0
     _assert_no_bench_resources()
 
@@ -374,16 +344,19 @@ def test_a12_suite_leaves_no_containers_or_networks(
 @pytest.mark.docker
 def test_a13_stdout_matches_report(
     runs_dir: Path,
-    clock: Callable[[], datetime],
     harness_image: None,
 ) -> None:
-    code, out, _err = _run(
-        ["run", "--probes", "--harness", "fake"], runs_dir, clock, FakeAdapter("edit")
-    )
+    code, out, _err = _run(["run", "--probes", "--harness", "fake"], runs_dir, FakeAdapter("edit"))
     assert code == 0
     report = _suite_dir(runs_dir) / "report.md"
     assert out.getvalue() == report.read_text(encoding="utf-8") + f"report: {report}\n"
     text = report.read_text(encoding="utf-8")
+    rows = [
+        line
+        for line in text.splitlines()
+        if line.startswith("| ") and not line.startswith("| Run |") and not line.startswith("|---")
+    ]
+    assert len(rows) == 2
     assert text.count("| edit-ok-r1 |") == 1
     assert text.count("| slow-r1 |") == 1
     assert "| edit-ok-r1 | edit-ok | probe | fake | pass |" in text
@@ -392,13 +365,11 @@ def test_a13_stdout_matches_report(
 @pytest.mark.docker
 def test_a14_report_shows_timeout_flag(
     runs_dir: Path,
-    clock: Callable[[], datetime],
     harness_image: None,
 ) -> None:
     code, _out, _err = _run(
         ["run", "--probe", "slow", "--harness", "fake"],
         runs_dir,
-        clock,
         FakeAdapter("sleep"),
     )
     assert code == 0
@@ -410,22 +381,30 @@ def test_a15_subprocess_requires_selector(tmp_path: Path, runs_dir: Path) -> Non
     result = subprocess.run(
         [str(BENCH), "run"],
         env=_sub_env(tmp_path, runs_dir),
+        check=False,
         capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
         timeout=60,
     )
     assert result.returncode == 2
-    assert b"usage:" in result.stderr
+    assert "usage:" in result.stderr
 
 
 def test_a16_subprocess_reports_missing_probe(tmp_path: Path, runs_dir: Path) -> None:
     result = subprocess.run(
         [str(BENCH), "run", "--probe", "no-such-probe"],
         env=_sub_env(tmp_path, runs_dir),
+        check=False,
         capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
         timeout=60,
     )
     assert result.returncode == 1
-    stderr = result.stderr.decode("utf-8")
+    stderr = result.stderr
     assert len(stderr.splitlines()) == 1
     assert stderr.startswith("bench: ")
     assert "no-such-probe" in stderr
@@ -435,11 +414,15 @@ def test_a17_subprocess_reports_unknown_harness(tmp_path: Path, runs_dir: Path) 
     result = subprocess.run(
         [str(BENCH), "run", "--probe", "edit-ok", "--harness", "nope"],
         env=_sub_env(tmp_path, runs_dir),
+        check=False,
         capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
         timeout=60,
     )
     assert result.returncode == 1
-    stderr = result.stderr.decode("utf-8")
+    stderr = result.stderr
     assert len(stderr.splitlines()) == 1
     assert stderr.startswith("bench: ")
     assert "nope" in stderr
@@ -456,12 +439,16 @@ def test_a18_subprocess_reports_missing_token(
     result = subprocess.run(
         [str(BENCH), "run", "--probe", "edit-ok"],
         env=environ,
+        check=False,
         capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
         timeout=60,
     )
     assert result.returncode == 1
     assert result.stderr == (
-        b"bench: missing secret CLAUDE_CODE_OAUTH_TOKEN: export it from your secret store\n"
+        "bench: missing secret CLAUDE_CODE_OAUTH_TOKEN: export it from your secret store\n"
     )
     assert _docker("ps", "-a", "--filter", "label=bench.run", "--format", "{{.Names}}") == ""
 
@@ -469,7 +456,6 @@ def test_a18_subprocess_reports_missing_token(
 @pytest.mark.docker
 def test_a19_broken_stdout_returns_one_error_line(
     runs_dir: Path,
-    clock: Callable[[], datetime],
     harness_image: None,
 ) -> None:
     out = _BrokenOut()
@@ -480,7 +466,6 @@ def test_a19_broken_stdout_returns_one_error_line(
         out,
         err,
         {"fake": FakeAdapter("edit")},
-        clock,
     )
     assert code == 1
     lines = err.getvalue().splitlines()

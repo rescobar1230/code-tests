@@ -5,10 +5,11 @@ from __future__ import annotations
 import dataclasses
 import json
 import os
+import subprocess
 import threading
 import time
 from collections.abc import Callable
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -48,27 +49,16 @@ def _run(
     spec: RunSpec,
     adapter: Adapter,
     tmp_path: Path,
+    now: Callable[[], datetime],
     environ: dict[str, str] = ENV,
-    now: Callable[[], datetime] | None = None,
 ) -> RunRecord:
     return execute_run(
         spec,
         adapter,
         environ,
         repo_root(),
-        now or _clock(),
+        now,
     )
-
-
-def _clock() -> Callable[[], datetime]:
-    state: dict[str, datetime] = {"now": FIXED_START}
-
-    def tick() -> datetime:
-        current = state["now"]
-        state["now"] = current + timedelta(seconds=1)
-        return current
-
-    return tick
 
 
 def _rec(tmp_path: Path, run_id: str) -> dict[str, object]:
@@ -78,9 +68,7 @@ def _rec(tmp_path: Path, run_id: str) -> dict[str, object]:
 
 
 def _ps(run_id: str) -> str:
-    import subprocess
-
-    return subprocess.run(
+    result = subprocess.run(
         ["docker", "ps", "-a", "--filter", f"label=bench.run={run_id}", "--format", "{{.Names}}"],
         check=False,
         capture_output=True,
@@ -88,13 +76,13 @@ def _ps(run_id: str) -> str:
         encoding="utf-8",
         errors="replace",
         timeout=60,
-    ).stdout.strip()
+    )
+    assert result.returncode == 0, result.stderr
+    return result.stdout.strip()
 
 
 def _nets(run_id: str) -> str:
-    import subprocess
-
-    return subprocess.run(
+    result = subprocess.run(
         [
             "docker",
             "network",
@@ -110,13 +98,13 @@ def _nets(run_id: str) -> str:
         encoding="utf-8",
         errors="replace",
         timeout=60,
-    ).stdout.strip()
+    )
+    assert result.returncode == 0, result.stderr
+    return result.stdout.strip()
 
 
 def _docker(*args: str) -> str:
-    import subprocess
-
-    return subprocess.run(
+    result = subprocess.run(
         ["docker", *args],
         check=False,
         capture_output=True,
@@ -124,7 +112,9 @@ def _docker(*args: str) -> str:
         encoding="utf-8",
         errors="replace",
         timeout=60,
-    ).stdout
+    )
+    assert result.returncode == 0, result.stderr
+    return result.stdout
 
 
 @pytest.mark.docker
@@ -450,8 +440,6 @@ def test_exe_15_secret_never_reaches_process_arguments(
     clock: Callable[[], datetime],
     harness_image: None,
 ) -> None:
-    import subprocess
-
     lines: list[str] = []
 
     def run() -> None:
@@ -466,17 +454,17 @@ def test_exe_15_secret_never_reaches_process_arguments(
     thread = threading.Thread(target=run)
     thread.start()
     while thread.is_alive():
-        lines.append(
-            subprocess.run(
-                ["ps", "-eo", "args"],
-                check=False,
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-                timeout=30,
-            ).stdout
+        polled = subprocess.run(
+            ["ps", "-eo", "args"],
+            check=False,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=30,
         )
+        assert polled.returncode == 0, polled.stderr
+        lines.append(polled.stdout)
         time.sleep(0.2)
     thread.join()
     assert not any("s3cr3t-witness" in line for line in lines)

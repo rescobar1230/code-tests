@@ -589,6 +589,7 @@ def test_cli_24_module_entry_reports_usage_error(tmp_path: Path, runs_dir: Path)
     result = subprocess.run(
         [sys.executable, "-m", "bench", "run"],
         env=_sub_env(tmp_path, runs_dir),
+        check=False,
         capture_output=True,
         timeout=60,
     )
@@ -606,6 +607,7 @@ def test_cli_25_entry_handles_closed_stdout_pipe(tmp_path: Path, runs_dir: Path)
             stdout=write_fd,
             stderr=subprocess.PIPE,
             env=_sub_env(tmp_path, runs_dir),
+            check=False,
             timeout=60,
         )
     finally:
@@ -621,6 +623,7 @@ def test_cli_26_entry_handles_full_disk(tmp_path: Path, runs_dir: Path) -> None:
             stdout=full,
             stderr=subprocess.PIPE,
             env=_sub_env(tmp_path, runs_dir),
+            check=False,
             timeout=60,
         )
     assert result.returncode == 1
@@ -649,6 +652,7 @@ def test_cli_27_entry_writes_utf8_under_any_locale(
             b"n\xc3\xb6pe",
         ],
         env=environ,
+        check=False,
         capture_output=True,
         timeout=60,
     )
@@ -666,6 +670,7 @@ def test_cli_27_entry_writes_utf8_under_any_locale(
             b"n\xf6pe",
         ],
         env=environ,
+        check=False,
         capture_output=True,
         timeout=60,
     )
@@ -718,5 +723,8 @@ def test_cli_29_main_keeps_exit_zero_for_failed_verdict(
     )
     assert code == 0
     assert err.getvalue() == "bench: edit-ok-r1 started\nbench: edit-ok-r1 fail\n"
-    assert "| edit-ok-r1 | edit-ok | probe | fake | fail |" in out.getvalue()
+    assert any(
+        line.startswith("| edit-ok-r1 | edit-ok | probe | fake | fail |")
+        for line in out.getvalue().splitlines()
+    )
     assert out.getvalue().endswith(f"report: {runs_dir / SID / 'report.md'}\n")
