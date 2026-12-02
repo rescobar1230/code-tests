@@ -16,7 +16,7 @@ def new_suite_id(now: datetime) -> str:
     An aware ``now`` in any offset is converted to UTC first; microseconds are
     dropped. A naive ``now`` raises ``ValueError``.
     """
-    if now.tzinfo is None:
+    if now.utcoffset() is None:
         raise ValueError("now must be timezone-aware")
     return now.astimezone(UTC).strftime("%Y%m%dT%H%M%SZ")
 

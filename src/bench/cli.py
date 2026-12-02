@@ -55,7 +55,7 @@ def _load_probes(args: argparse.Namespace, catalog_dir: Path) -> tuple[ProbeSpec
         if not probes:
             raise CatalogError(f"no probes in {catalog_dir / 'probes'}")
         return probes
-    probe_ids: list[str] = list(args.probe) if args.probe is not None else []
+    probe_ids: list[str] = list(args.probe)
     seen: set[str] = set()
     selected: list[ProbeSpec] = []
     for probe_id in probe_ids:
@@ -102,12 +102,30 @@ def _strerror(exc: OSError) -> str:
     return exc.strerror or str(exc)
 
 
+def _stdout_error(exc: OSError) -> BenchError:
+    """Return the ``BenchError`` for a failed stdout write or flush."""
+    return BenchError(f"cannot write to stdout: {_strerror(exc)}")
+
+
+def _report(err: TextIO, exc: BenchError) -> None:
+    """Write one ``bench: <message>`` line to ``err``."""
+    err.write(f"bench: {exc}\n")
+
+
+def _write_stdout(out: TextIO, text: str) -> None:
+    """Write ``text`` to ``out``, raising ``BenchError`` on ``OSError``."""
+    try:
+        out.write(text)
+    except OSError as exc:
+        raise _stdout_error(exc) from exc
+
+
 def _flush(out: TextIO, err: TextIO, code: int) -> int:
     """Flush ``out``; an ``OSError`` becomes one stderr line and exit code 1."""
     try:
         out.flush()
     except OSError as exc:
-        err.write(f"bench: cannot write to stdout: {_strerror(exc)}\n")
+        _report(err, _stdout_error(exc))
         return 1
     return code
 
@@ -153,7 +171,6 @@ def main(
     ``out`` becomes ``BenchError`` ``cannot write to stdout: <strerror>`` and
     exits 1, overriding any other exit code.
     """
-    active_adapters = default_adapters(Path.home(), repo_root()) if adapters is None else adapters
     clock = _utc_now if now is None else now
     parser = _build_parser()
     try:
@@ -163,15 +180,14 @@ def main(
         code = exc.code if isinstance(exc.code, int) else 1
         return _flush(out, err, code)
     try:
+        active_adapters = (
+            default_adapters(Path.home(), repo_root()) if adapters is None else adapters
+        )
         result, report_path = _run_command(args, active_adapters, clock, environ, err)
+        _write_stdout(out, render_suite(result) + f"report: {report_path}\n")
     except BenchError as exc:
-        err.write(f"bench: {exc}\n")
+        _report(err, exc)
         return _flush(out, err, 1)
-    try:
-        out.write(render_suite(result) + f"report: {report_path}\n")
-    except OSError as exc:
-        err.write(f"bench: cannot write to stdout: {_strerror(exc)}\n")
-        return 1
     return _flush(out, err, 0)
 
 
