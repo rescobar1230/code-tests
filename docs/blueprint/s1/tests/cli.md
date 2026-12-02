@@ -17,7 +17,7 @@ Modules: `bench.scheduler`, `bench.cli`, `bench.__main__`. Tests: `tests/test_cl
 - `BROKEN_OUT`: a `TextIO` subclass of `io.StringIO` whose `write` raises `BrokenPipeError(errno.EPIPE, "Broken pipe")`.
 - `FULL_OUT`: a `TextIO` subclass of `io.StringIO` whose `flush` raises `OSError(errno.ENOSPC, "No space left on device")`.
 - `main(...)` calls pass `out` and `err` as `io.StringIO()` unless a row says otherwise, and `now=clock`.
-- Subprocess rows (`sub`): `subprocess.run([sys.executable, "-m", "bench", *args], env=SUB_ENV, capture_output=True, timeout=60)` unless the row redirects stdout. `SUB_ENV` = `{"PATH": os.environ["PATH"], "HOME": str(<tmp>/home), "LC_ALL": "C.UTF-8", "BENCH_CATALOG_DIR": str(TEST_CATALOG), "BENCH_RUNS_DIR": str(<runs>)}` with `<tmp>/home` created empty; no `CLAUDE_CODE_OAUTH_TOKEN`. Bytes are compared, not decoded text.
+- Subprocess rows (`sub`): `subprocess.run([sys.executable, "-m", "bench", *args], env=SUB_ENV, check=False, capture_output=True, timeout=60)` unless the row redirects stdout; a row that redirects stdout passes that `stdout=` and `stderr=subprocess.PIPE` instead of `capture_output=True`. `SUB_ENV` = `{"PATH": os.environ["PATH"], "HOME": str(<tmp>/home), "LC_ALL": "C.UTF-8", "BENCH_CATALOG_DIR": str(TEST_CATALOG), "BENCH_RUNS_DIR": str(<runs>)}` with `<tmp>/home` created empty; no `CLAUDE_CODE_OAUTH_TOKEN`. Bytes are compared, not decoded text: no `text`, `encoding`, or `errors` argument (the exemption in `conventions.md`, Processes and Docker).
 
 ## Rows
 
