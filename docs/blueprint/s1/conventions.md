@@ -23,8 +23,9 @@ Profile `python-cli` applies. The rules below restate it where a reviewer checks
 
 ## Processes and Docker
 
-- Docker is driven only from `bench.sandbox`, only through `subprocess.run` with an argument list, never `shell=True`.
-- Every `subprocess.run` passes `check=False`, `capture_output=True`, `text=True`, `encoding="utf-8"`, `errors="replace"`, and an explicit `timeout`.
+- In `src/`, Docker is driven only from `bench.sandbox`. Every Docker call, in `src/` or `tests/`, goes through `subprocess.run` with an argument list, never `shell=True`.
+- Every `subprocess.run` passes `check=False`, `capture_output=True`, `text=True`, `encoding="utf-8"`, `errors="replace"`, and an explicit `timeout`. This holds for `src/` and every test except the `sub` rows of `tests/cli.md`.
+- The `sub` rows of `tests/cli.md` compare bytes and are exempt from the rule above: they call `subprocess.run` as that Sheet's Literals fix it (`check=False` and an explicit `timeout`, no `text`, `encoding`, or `errors`).
 - A secret is passed to `docker run` as `-e NAME` with the value only in the child process environment (`env=`), never in `argv`.
 - Every resource a Run creates carries the label `bench.run=<run_id>`.
 - Harness, Check, and collector containers run as the host uid and gid (`--user <os.getuid()>:<os.getgid()>`). The proxy container runs with its image's default user: its entrypoint switches to the owner of the mounted CA directory, which the sandbox creates as the host user.
@@ -46,6 +47,7 @@ Profile `python-cli` applies. The rules below restate it where a reviewer checks
 - Tests in `tests/`, one `test_<module>.py` per module, `tests/acceptance/` for end-to-end rows. Each test function's name starts with its row id lowercased with `-` as `_`: row `CAT-03` → `test_cat_03_<words>`.
 - Tests that need Docker carry `@pytest.mark.docker` and skip, via `tests/conftest.py`, unless `BENCH_DOCKER_TESTS=1`. They also need `bench-harness:s1` built; `conftest.py` builds it once per session through `bench.sandbox.ensure_harness_image`.
 - Shared helpers live in `tests/conftest.py` and `tests/fakes/`. `FakeAdapter` is a test helper: Unit 01 writes its full body, not a stub.
+- A helper used by one test module only is private to it: a `_`-prefixed name defined in that module (for example `_docker_raw`, `_docker`, `_ps`, `_nets` in `tests/test_sandbox.py`; `_ps`, `_nets`, `_docker` in `tests/test_executor.py`; `_docker` in `tests/acceptance/test_probe_run.py`). Modules never import each other's private helpers.
 - Tests that need outbound internet also carry `@pytest.mark.internet` and skip unless `BENCH_INTERNET_TESTS=1`. CI sets neither gate in Slice 1.
 - Tests never call a real model, never need `CLAUDE_CODE_OAUTH_TOKEN`, and never touch `~/.omp` or `~/.claude`. The omp Adapter is tested with a fake `host_home` built in `tmp_path`.
 
