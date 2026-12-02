@@ -3,14 +3,31 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 
-from bench.model import Adapter, RunRecord, RunSpec
+from bench import report, telemetry
+from bench.config import check_secrets
+from bench.errors import BenchError
+from bench.model import Adapter, Flag, RunRecord, RunSpec, SubjectKind, Verdict
+from bench.sandbox import RunPaths, Sandbox
 
 HARNESS_STDOUT_FILE = "harness.stdout"
 HARNESS_STDERR_FILE = "harness.stderr"
 CHECK_LOG_FILE = "check.log"
+
+
+def _write_output(path: Path, text: str) -> None:
+    """Write captured output verbatim, mapping ``OSError`` to ``BenchError``."""
+    try:
+        path.write_text(text, encoding="utf-8")
+    except OSError as exc:
+        raise BenchError(f"{path}: cannot write captured output: {exc}") from exc
+
+
+def _timestamp(value: datetime) -> str:
+    """Format ``value`` in UTC as ISO 8601 with seconds precision and ``Z``."""
+    return value.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def execute_run(
@@ -58,4 +75,47 @@ def execute_run(
     the cap: ``harness_exit_code`` is ``None``, ``harness_error`` is
     ``"timeout after <cap_seconds> s"``, and ``adapter.outcome`` is not called.
     """
-    raise NotImplementedError
+    check_secrets(adapter.required_secrets, environ)
+    paths = RunPaths.under(spec.run_dir)
+    started_at = now()
+    with Sandbox(spec.run_id, paths, assets_dir) as sandbox:
+        sandbox.seed_worktree(spec.probe.fixture_dir)
+        harness = sandbox.run_harness(
+            adapter.invocation(spec.probe.prompt, sandbox.context()),
+            spec.probe.cap_seconds,
+            environ,
+        )
+        _write_output(paths.run_dir / HARNESS_STDOUT_FILE, harness.stdout)
+        _write_output(paths.run_dir / HARNESS_STDERR_FILE, harness.stderr)
+        check = sandbox.run_check(spec.probe)
+        _write_output(paths.run_dir / CHECK_LOG_FILE, check.stdout + check.stderr)
+    ended_at = now()
+    wall_seconds = (ended_at - started_at).total_seconds()
+    headline = telemetry.headline(paths.telemetry_file, wall_seconds)
+    if harness.timed_out:
+        flags: tuple[Flag, ...] = (Flag.TIMEOUT,)
+        harness_exit_code: int | None = None
+        harness_error: str | None = f"timeout after {spec.probe.cap_seconds} s"
+    else:
+        flags = ()
+        harness_exit_code = harness.exit_code
+        harness_error = adapter.outcome(harness.exit_code, harness.stdout).error
+    verdict = Verdict.PASS if check.exit_code == 0 and not harness.timed_out else Verdict.FAIL
+    record = RunRecord(
+        suite_id=spec.suite_id,
+        run_id=spec.run_id,
+        subject_id=spec.probe.id,
+        kind=SubjectKind.PROBE,
+        harness=adapter.name,
+        verdict=verdict,
+        flags=flags,
+        fault=None,
+        started_at=_timestamp(started_at),
+        ended_at=_timestamp(ended_at),
+        harness_exit_code=harness_exit_code,
+        harness_error=harness_error,
+        check_exit_code=check.exit_code,
+        headline=headline,
+    )
+    report.write_record(record, spec.run_dir)
+    return record
