@@ -47,7 +47,7 @@ def headline(telemetry_file: Path, wall_seconds: float) -> Headline:
             continue
         try:
             document: object = json.loads(text)
-        except ValueError:
+        except ValueError, RecursionError:
             continue
         if not isinstance(document, dict):
             continue
