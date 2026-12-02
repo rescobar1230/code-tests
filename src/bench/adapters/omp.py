@@ -33,7 +33,7 @@ def _last_agent_end(stdout: str) -> dict[str, object] | None:
     for line in stdout.split("\n"):
         try:
             event: object = json.loads(line)
-        except json.JSONDecodeError, RecursionError:
+        except ValueError, RecursionError:
             continue
         if isinstance(event, dict) and event.get("type") == "agent_end":
             last_end = event
