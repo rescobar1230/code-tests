@@ -59,12 +59,11 @@ def _as_enum[StrEnumT: enum.StrEnum](
     enum_type: type[StrEnumT],
 ) -> StrEnumT:
     """Return ``value`` as ``enum_type``, or raise naming ``field`` and ``path``."""
-    if not isinstance(value, str):
-        raise BenchError(f"{path}: field {field} must be a string")
+    text = _as_str(value, field, path)
     try:
-        return enum_type(value)
+        return enum_type(text)
     except ValueError as exc:
-        raise BenchError(f"{path}: field {field} has unknown value {value!r}") from exc
+        raise BenchError(f"{path}: field {field} has unknown value {text!r}") from exc
 
 
 def _as_flags(value: object, path: Path) -> tuple[Flag, ...]:
@@ -107,9 +106,12 @@ def write_record(record: RunRecord, run_dir: Path) -> Path:
     an existing ``run.json``.
     """
     path = run_dir / RUN_RECORD_FILE
-    run_dir.mkdir(parents=True, exist_ok=True)
     text = json.dumps(dataclasses.asdict(record), indent=2, ensure_ascii=False)
-    path.write_text(text + "\n", encoding="utf-8")
+    try:
+        run_dir.mkdir(parents=True, exist_ok=True)
+        path.write_text(text + "\n", encoding="utf-8")
+    except OSError as exc:
+        raise BenchError(f"{path}: cannot write run record: {exc}") from exc
     return path
 
 
@@ -208,7 +210,11 @@ def write_suite_report(result: SuiteResult, suite_dir: Path) -> Path:
     UTF-8; creates ``suite_dir`` and its parents when missing; replaces an
     existing file.
     """
-    suite_dir.mkdir(parents=True, exist_ok=True)
     path = suite_dir / SUITE_REPORT_FILE
-    path.write_text(render_suite(result), encoding="utf-8")
+    text = render_suite(result)
+    try:
+        suite_dir.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    except OSError as exc:
+        raise BenchError(f"{path}: cannot write Suite report: {exc}") from exc
     return path
