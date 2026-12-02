@@ -1,0 +1,140 @@
+"""Docker lifecycle for one Run.
+
+Per Run the sandbox creates, all labelled ``bench.run=<run_id>``:
+
+- an internal network ``bench-<run_id>`` (no route to the internet);
+- the collector container (alias ``collector``), OTLP/HTTP on 4318, tailing
+  ``<run_dir>/telemetry/egress.jsonl`` and writing
+  ``<run_dir>/telemetry/telemetry.jsonl``;
+- the proxy container (alias ``proxy``), port 8080, also attached to the
+  default ``bridge`` network so it alone can reach the internet; its CA lives
+  in ``<run_dir>/ca``;
+- one Harness container per ``run_harness`` call and one Check container per
+  ``run_check`` call, both on the internal network only.
+
+No secret value ever appears in a ``docker`` argument list: secrets pass as
+``-e NAME`` and Docker reads them from the ``bench`` process environment.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+from pathlib import Path
+from types import TracebackType
+
+from bench.model import ExecResult, HarnessContext, HarnessInvocation, ProbeSpec
+
+HARNESS_IMAGE = "bench-harness:s1"
+PROXY_IMAGE = (
+    "mitmproxy/mitmproxy:12.3.1"
+    "@sha256:2711066c855659b5af8b1dbb84494ed3eff69b42ece439c60b4fe09a2db829d4"
+)
+COLLECTOR_IMAGE = (
+    "otel/opentelemetry-collector-contrib:0.166.0"
+    "@sha256:3e18fe04181de50bdd72e23ad4a4d6214b54351e63d496f1c58127cc4541ad7f"
+)
+WORKDIR = "/work"
+HOME = "/home/bench"
+CA_CERT_PATH = "/etc/bench/ca.pem"
+PROXY_URL = "http://proxy:8080"
+OTLP_ENDPOINT = "http://collector:4318"
+NO_PROXY = ("127.0.0.1", "localhost", "collector")
+CHECK_CAP_SECONDS = 120
+CA_WAIT_SECONDS = 30
+
+
+@dataclass(frozen=True, slots=True)
+class RunPaths:
+    """Host paths of one Run's directory."""
+
+    run_dir: Path
+    worktree: Path
+    home: Path
+    ca_dir: Path
+    telemetry_dir: Path
+    telemetry_file: Path
+    egress_file: Path
+
+    @classmethod
+    def under(cls, run_dir: Path) -> RunPaths:
+        """Return the layout under ``run_dir``.
+
+        Subdirectories: ``worktree/``, ``home/``, ``ca/``, ``telemetry/``.
+        """
+        raise NotImplementedError
+
+
+def ensure_harness_image(assets_dir: Path) -> None:
+    """Build ``HARNESS_IMAGE`` from ``<assets_dir>/docker/harness`` when it is absent.
+
+    Raises ``SandboxError`` with Docker's stderr when the build fails or the
+    Docker daemon is unreachable.
+    """
+    raise NotImplementedError
+
+
+class Sandbox:
+    """Context manager owning one Run's containers and network."""
+
+    def __init__(self, run_id: str, paths: RunPaths, assets_dir: Path) -> None:
+        """Bind to a Run; nothing starts until ``__enter__``."""
+        raise NotImplementedError
+
+    def __enter__(self) -> Sandbox:
+        """Create the directories, network, collector, and proxy; wait for the proxy CA.
+
+        Raises ``SandboxError`` when any step fails or the CA file does not
+        appear within ``CA_WAIT_SECONDS``; whatever was created is removed first.
+        """
+        raise NotImplementedError
+
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        tb: TracebackType | None,
+    ) -> None:
+        """Stop the proxy, then the collector, then remove everything.
+
+        The collector stops last so the telemetry file is flushed.
+
+        Never raises; never removes ``run_dir``.
+        """
+        raise NotImplementedError
+
+    def context(self) -> HarnessContext:
+        """Return the in-container facts an Adapter needs."""
+        raise NotImplementedError
+
+    def seed_worktree(self, fixture_dir: Path) -> None:
+        """Copy ``fixture_dir`` into the empty worktree, preserving modes and symlinks."""
+        raise NotImplementedError
+
+    def run_harness(
+        self,
+        invocation: HarnessInvocation,
+        cap_seconds: int,
+        environ: Mapping[str, str],
+    ) -> ExecResult:
+        """Run the Harness container to completion or until ``cap_seconds`` elapse.
+
+        The container runs ``HARNESS_IMAGE`` as the host uid and gid with the
+        worktree at ``WORKDIR`` (read-write, also the working directory), the
+        Run's ``home`` at ``HOME``, the CA certificate at ``CA_CERT_PATH``
+        (read-only), and every ``invocation.mounts`` entry. Before starting it
+        creates, under ``home``, every parent directory of a mount target that
+        lies inside ``HOME``. ``invocation.env`` passes by value;
+        ``invocation.secret_names`` pass by name from ``environ``. On the cap the
+        container is killed and ``timed_out`` is true.
+        """
+        raise NotImplementedError
+
+    def run_check(self, probe: ProbeSpec) -> ExecResult:
+        """Run the Probe's Check in a fresh container with no network.
+
+        The worktree is mounted read-only at ``WORKDIR`` and ``probe.check_dir``
+        read-only at ``/check`` (the working directory); the command is
+        ``bash -c <probe.check_command>``; cap ``CHECK_CAP_SECONDS``.
+        """
+        raise NotImplementedError
