@@ -16,6 +16,9 @@ service:
     traces:
       receivers: [otlp]
       exporters: [file]
+    metrics:
+      receivers: [otlp]
+      exporters: [file]
     logs:
       receivers: [otlp, file_log]
       exporters: [file]
