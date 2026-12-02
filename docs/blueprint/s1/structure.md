@@ -1,6 +1,6 @@
 # Structure (Slice 1)
 
-Every file, what it holds, and its owner Unit. No file has two owners. Root config files are given in full in `## Root config files`; Unit 01 writes them verbatim.
+Every file, what it holds, and its owner Unit. No file has two owners. Unit 01 creates every `src/bench/**` module as a stub copied from `interfaces/`; from then on the listed owner owns it and fills its bodies. Root config files are given in full in `## Root config files`; Unit 01 writes them verbatim.
 
 ## Tree
 

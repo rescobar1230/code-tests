@@ -4,14 +4,21 @@ Source order per PROTOCOL §17. Both rows stop at source 1 (standard library): `
 
 | Function | Source | Author | Licence | Use | Traced against | Snippet |
 |---|---|---|---|---|---|---|
-| `load_probe` | Python 3.14 stdlib: [`tomllib.load`](https://docs.python.org/3.14/library/tomllib.html#tomllib.load) and `tomllib.TOMLDecodeError`; [`Path.resolve`](https://docs.python.org/3.14/library/pathlib.html#pathlib.Path.resolve), [`Path.is_dir`](https://docs.python.org/3.14/library/pathlib.html#pathlib.Path.is_dir), [`Path.is_file`](https://docs.python.org/3.14/library/pathlib.html#pathlib.Path.is_file) | Python Software Foundation | PSF-2.0 (calling the API; nothing copied) | pattern-only | CAT-01..CAT-24, CAT-29 | see below |
+| `load_probe` | Python 3.14 stdlib: [`tomllib.loads`](https://docs.python.org/3.14/library/tomllib.html#tomllib.loads) and `tomllib.TOMLDecodeError`; [`Path.read_bytes`](https://docs.python.org/3.14/library/pathlib.html#pathlib.Path.read_bytes), `OSError.strerror`, `bytes.decode` / `UnicodeDecodeError`; [`Path.resolve`](https://docs.python.org/3.14/library/pathlib.html#pathlib.Path.resolve), [`Path.is_dir`](https://docs.python.org/3.14/library/pathlib.html#pathlib.Path.is_dir), [`Path.is_file`](https://docs.python.org/3.14/library/pathlib.html#pathlib.Path.is_file) | Python Software Foundation | PSF-2.0 (calling the API; nothing copied) | pattern-only | CAT-01..CAT-24, CAT-29..CAT-32 | see below |
 | `list_probes` | Python 3.14 stdlib: [`Path.iterdir`](https://docs.python.org/3.14/library/pathlib.html#pathlib.Path.iterdir), [`sorted`](https://docs.python.org/3.14/library/functions.html#sorted) | Python Software Foundation | PSF-2.0 (calling the API; nothing copied) | pattern-only | CAT-25..CAT-28 | see below |
 
 `load_probe` call pattern:
 
 ```python
-with path.open("rb") as handle:
-    data = tomllib.load(handle)  # TOMLDecodeError -> "invalid probe.toml: <str(exc)>"
+try:
+    raw = path.read_bytes()
+except OSError as exc:  # CAT-31: "cannot read probe.toml: <exc.strerror>"
+    ...
+try:
+    text = raw.decode("utf-8")
+except UnicodeDecodeError:  # CAT-30, CAT-32: "probe.toml is not UTF-8"
+    ...
+data = tomllib.loads(text)  # TOMLDecodeError -> "invalid probe.toml: <str(exc)>"
 ```
 
 `tomllib` returns `dict[str, Any]`; narrow each value with `isinstance` (`conventions.md` Types). TOML booleans load as `bool`, which is a subclass of `int`, so the `cap_seconds` check must reject `bool` explicitly (CAT-21). Unknown keys are `sorted(data.keys() - {"id", "prompt", "cap_seconds", "check"})`; report the first (CAT-15). Absolute paths come from `catalog_dir.resolve() / "probes" / probe_id` (CAT-05).

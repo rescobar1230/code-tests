@@ -44,10 +44,10 @@ Host paths are resolved at Run start by the omp Adapter. A missing path raises `
 | typecheck | `.venv/bin/mypy --strict src tests scripts` |
 | lint | `.venv/bin/ruff check . && .venv/bin/ruff format --check .` |
 | interfaces | `.venv/bin/python scripts/check_interfaces.py` |
-| test (all) | `.venv/bin/pytest -q` |
+| test (all) | `BENCH_DOCKER_TESTS=1 .venv/bin/pytest -q` |
 | test (no Docker) | `.venv/bin/pytest -q -m "not docker"` |
 | single test file | `.venv/bin/pytest -q <path>` |
-| red-state check (Unit 01 only) | `.venv/bin/pytest --collect-only -q` lists every id; `.venv/bin/pytest -q --tb=no` shows every one failing |
+| red-state check (Unit 01 only) | `BENCH_DOCKER_TESTS=1 .venv/bin/pytest --collect-only -q` lists every id; `BENCH_DOCKER_TESTS=1 BENCH_INTERNET_TESTS=1 .venv/bin/pytest -q --tb=no` shows every one failing |
 | harness image | `docker build -t bench-harness:s1 docker/harness` |
 | run the bench | `.venv/bin/bench run --probe <id>` |
 

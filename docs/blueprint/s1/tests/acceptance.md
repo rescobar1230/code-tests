@@ -14,7 +14,7 @@ Environment for every automated row unless stated: `BENCH_CATALOG_DIR=tests/fixt
 | A06 | 25, 72 | In-process with `FakeAdapter("fail")`, `--probe edit-ok` | `run.json` `"verdict": "fail"`, `"harness_exit_code": 3`, `"check_exit_code"` non-zero. Exit code of `main` is 0. | docker |
 | A07 | 71 | In-process with `FakeAdapter("sleep")`, `--probe slow` (cap 3 s) | `main` returns within 60 s. `run.json` `"verdict": "fail"`, `"flags": ["timeout"]`, `check_exit_code` not null (the Check still ran). | docker |
 | A08 | 37 | Run A02 | `<run>/telemetry/egress.jsonl` has at least one line; each line is a JSON object with keys `ts`, `method`, `url`, `status`. | docker |
-| A09 | 62 | Run A02 | `<run>/telemetry/telemetry.jsonl` exists and is the only telemetry output file. `run.json` `headline.tokens_total` = `FAKE_INPUT_TOKENS + FAKE_OUTPUT_TOKENS` = 1234 and `headline.egress_requests` ≥ 1. | docker |
+| A09 | 62 | Run A02 | `<run>/telemetry/telemetry.jsonl` exists and is the collector's only output file. `run.json` `headline.tokens_total` = `FAKE_INPUT_TOKENS + FAKE_OUTPUT_TOKENS` = 1234 and `headline.egress_requests` ≥ 1. | docker |
 | A10 | 42 | In-process with `FakeAdapter("edit", witness_secret="BENCH_WITNESS")`, env has `BENCH_WITNESS=s3cr3t-witness` | `worktree/secret-seen` reads `yes`. The string `s3cr3t-witness` occurs in no file under the Suite dir. `docker inspect` is not needed: the Run left no container (A12). | docker |
 | A11 | 42 | Same as A10 but `BENCH_WITNESS` unset | `main` returns 1; stderr is exactly one line starting `bench: missing secret BENCH_WITNESS`. No Run dir has a `run.json`. No container or network labelled `bench.run` exists. | docker |
 | A12 | 15 | After A01 | `docker ps -a --filter label=bench.run` and `docker network ls --filter label=bench.run` list nothing. | docker |
@@ -33,7 +33,7 @@ These need the real omp, a real model, and `CLAUDE_CODE_OAUTH_TOKEN`. They are n
 | Id | Story | Steps | Expected |
 |---|---|---|---|
 | M01 | 1, 36, 70 | 1. `export CLAUDE_CODE_OAUTH_TOKEN=…` from your secret store. 2. `docker build -t bench-harness:s1 docker/harness`. 3. `.venv/bin/bench run --probe smoke-edit`. | Exit 0. Report shows one row `smoke-edit-r1`, Harness `omp`, Verdict `pass`. |
-| M02 | 62 | After M01, `jq -r '.resourceSpans[]?.scopeSpans[]?.spans[]?.name' runs/<suite>/smoke-edit-r1/telemetry/telemetry.jsonl \| sort -u` | Lists at least `invoke_agent` and one `chat claude-…` span. `run.json` `headline.tokens_total` > 0. |
-| M03 | 37 | After M01, `jq -r .url runs/<suite>/smoke-edit-r1/telemetry/egress.jsonl \| sed -E 's#(https?://[^/]+).*#\1#' \| sort -u` | Includes `https://api.anthropic.com`. |
-| M04 | 42 | After M01, `grep -rF "$CLAUDE_CODE_OAUTH_TOKEN" runs/<suite>` | No match. |
-| M05 | 15 | After M01, `docker ps -a --filter label=bench.run` | Empty. |
+| M02 | 62 | 1. Complete M01. 2. Run `jq -r '.resourceSpans[]?.scopeSpans[]?.spans[]?.name' runs/<suite>/smoke-edit-r1/telemetry/telemetry.jsonl \| sort -u` | Lists at least `invoke_agent` and one `chat claude-…` span. `run.json` `headline.tokens_total` > 0. |
+| M03 | 37 | 1. Complete M01. 2. Run `jq -r .url runs/<suite>/smoke-edit-r1/telemetry/egress.jsonl \| sed -E 's#(https?://[^/]+).*#\1#' \| sort -u` | Includes `https://api.anthropic.com`. |
+| M04 | 42 | 1. Complete M01. 2. Run `grep -rF "$CLAUDE_CODE_OAUTH_TOKEN" runs/<suite>` | No match. |
+| M05 | 15 | 1. Complete M01. 2. Run `docker ps -a --filter label=bench.run` | Empty. |

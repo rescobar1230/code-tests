@@ -36,6 +36,10 @@ def load_probe(catalog_dir: Path, probe_id: str) -> ProbeSpec:
       absent, or ``probe_id`` is not a single path component (``""``, ``"."``,
       ``".."``, or containing ``/`` or NUL); the path is rendered with ``str()``;
     - ``missing probe.toml``;
+    - ``cannot read probe.toml: <reason>``: opening or reading the file raised
+      ``OSError``; ``<reason>`` is the error's ``strerror`` (for example
+      ``Permission denied``);
+    - ``probe.toml is not UTF-8``: the bytes do not decode as UTF-8;
     - ``invalid probe.toml: <tomllib detail>``: the file is not valid TOML;
     - ``unknown key <key>``: the first unknown key in sorted order;
     - ``id must equal the directory name``: ``id`` is absent, not a string, or

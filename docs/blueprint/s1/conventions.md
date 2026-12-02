@@ -38,8 +38,8 @@ Profile `python-cli` applies. The rules below restate it where a reviewer checks
 ## Output
 
 - No logging framework. `bench run` writes the report to stdout and errors to stderr. Progress lines, one per Run start and end, go to stderr as `bench: <run_id> started` and `bench: <run_id> <verdict>`.
-- Files the bench writes are UTF-8 with a trailing newline.
-- I/O policy (CLI): read and write UTF-8 regardless of locale. A write failure to stdout (closed pipe, full disk) raises `BenchError` → one `bench: <message>` stderr line and exit 1; a closed pipe never prints a traceback at shutdown. Acceptance subprocesses run with `LC_ALL=C.UTF-8`.
+- `run.json` and `report.md` are UTF-8 with a trailing newline. Captured process output (`harness.stdout`, `harness.stderr`, `check.log`) is written verbatim, possibly empty.
+- I/O policy (CLI): read and write UTF-8 regardless of locale. Read failures: a `probe.toml` that cannot be read raises `CatalogError` `probe <id>: cannot read probe.toml: <reason>`; one that is not UTF-8 raises `CatalogError` `probe <id>: probe.toml is not UTF-8`; both → one `bench: <message>` stderr line, exit 1. Telemetry content is never a read failure: undecodable or invalid lines are skipped and a missing file yields zero counts (`bench.telemetry.headline`). A write failure to stdout (closed pipe, full disk) raises `BenchError` → one `bench: <message>` stderr line and exit 1; a closed pipe never prints a traceback at shutdown. Acceptance subprocesses run with `LC_ALL=C.UTF-8`.
 
 ## Tests
 
