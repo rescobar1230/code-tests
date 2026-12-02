@@ -1,0 +1,3 @@
+id = "cap-bool"
+prompt = "cap bool prompt"
+cap_seconds = true

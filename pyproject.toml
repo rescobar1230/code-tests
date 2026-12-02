@@ -1,0 +1,48 @@
+[build-system]
+requires = ["setuptools==84.2.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agent-test-bench"
+version = "0.1.0"
+description = "Run coding-agent Harnesses against Tasks and Probes in containers."
+requires-python = ">=3.14"
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest==9.2.0", "ruff==0.17.6", "mypy==2.4.1"]
+
+[project.scripts]
+bench = "bench.cli:entry"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+target-version = "py314"
+line-length = 100
+extend-exclude = ["docs/blueprint"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "D", "S", "SIM", "RUF"]
+ignore = ["D107", "S603", "S607"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "pep257"
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "D"]
+"docker/**" = ["D"]
+
+[tool.mypy]
+strict = true
+disallow_any_explicit = true
+mypy_path = "src"
+packages = ["bench"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "docker: needs a running Docker daemon",
+    "internet: needs outbound internet through the proxy",
+]
