@@ -50,5 +50,8 @@ class FakeAdapter:
         raise NotImplementedError
 
     def outcome(self, exit_code: int, stdout: str) -> HarnessOutcome:
-        """Return completed when ``exit_code`` is 0; ``final_text`` is the last stdout line."""
+        """Return completed when ``exit_code`` is 0; ``final_text`` is the last stdout line.
+
+        ``error`` is ``None`` when ``exit_code`` is 0, otherwise ``"exit <code>"``.
+        """
         raise NotImplementedError

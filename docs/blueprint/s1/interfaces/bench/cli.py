@@ -31,6 +31,34 @@ def main(
 
     ``adapters`` defaults to ``default_adapters(Path.home(), repo_root())``;
     ``now`` defaults to the current UTC time.
+
+    The parser's ``prog`` is ``bench``; its help goes to ``out`` and its usage
+    errors to ``err``. ``main`` never raises ``SystemExit``: it returns the
+    parser's exit status (0 after ``--help``, 2 on a usage error). ``--probe``
+    may repeat; ids keep command-line order and a repeated id runs once.
+    ``bench run`` then does, in this order, so the first failing step decides
+    the message and nothing is created on disk before step 5:
+
+    1. Pick ``adapters[--harness]``; an unknown name raises ``ConfigError``
+       ``unknown harness <name> (available: <names sorted, joined by ", ">)``.
+    2. Load the Probes from ``catalog_root(environ)``: ``--probes`` uses
+       ``list_probes`` and raises ``CatalogError``
+       ``no probes in <catalog_dir>/probes`` when it is empty; ``--probe``
+       uses ``load_probe`` per id.
+    3. ``check_secrets(adapter.required_secrets, environ)``.
+    4. ``suite_id = new_suite_id(now())``, the first call of ``now``; then
+       ``plan_suite(suite_id, probes, runs_root(environ))``.
+    5. For each RunSpec in order: write ``bench: <run_id> started`` to ``err``,
+       call ``run_suite(suite_id, (spec,), adapter, environ, repo_root(), now)``,
+       write ``bench: <run_id> <verdict>`` to ``err``. Then
+       ``write_suite_report(SuiteResult(suite_id, <all records>),
+       runs_root(environ) / suite_id)``.
+    6. Write ``render_suite(result)``, then ``report: <path>`` and a newline,
+       to ``out``, where ``<path>`` is ``str()`` of the written report path.
+
+    ``out`` is flushed before returning. An ``OSError`` writing or flushing
+    ``out`` becomes ``BenchError`` ``cannot write to stdout: <strerror>`` and
+    exits 1, overriding any other exit code.
     """
     raise NotImplementedError
 
@@ -39,5 +67,11 @@ def entry() -> None:
     """Console-script entry.
 
     Calls ``sys.exit(main(sys.argv[1:], os.environ, sys.stdout, sys.stderr))``.
+
+    First reconfigures ``sys.stdout`` and ``sys.stderr`` to
+    ``encoding="utf-8", errors="surrogateescape"``, so output is UTF-8 under any
+    locale and undecodable argv bytes are written back unchanged. When ``main``
+    returns 1 after a stdout write failure, ``os.devnull`` is ``dup2``-ed over
+    stdout's descriptor so the interpreter's shutdown flush prints nothing.
     """
     raise NotImplementedError

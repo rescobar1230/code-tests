@@ -22,13 +22,19 @@ FIXED_START = datetime(2026, 12, 1, 18, 0, 0, tzinfo=UTC)
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
-    """Skip ``docker``-marked tests unless ``BENCH_DOCKER_TESTS=1``."""
-    if os.environ.get("BENCH_DOCKER_TESTS") == "1":
-        return
-    skip = pytest.mark.skip(reason="set BENCH_DOCKER_TESTS=1 to run Docker tests")
-    for item in items:
-        if "docker" in item.keywords:
-            item.add_marker(skip)
+    """Skip marked tests unless their gate variable is ``1``.
+
+    ``docker`` needs ``BENCH_DOCKER_TESTS=1``; ``internet`` needs
+    ``BENCH_INTERNET_TESTS=1``.
+    """
+    gates = {"docker": "BENCH_DOCKER_TESTS", "internet": "BENCH_INTERNET_TESTS"}
+    for marker, variable in gates.items():
+        if os.environ.get(variable) == "1":
+            continue
+        skip = pytest.mark.skip(reason=f"set {variable}=1 to run {marker} tests")
+        for item in items:
+            if marker in item.keywords:
+                item.add_marker(skip)
 
 
 @pytest.fixture(scope="session")

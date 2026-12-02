@@ -129,7 +129,10 @@ packages = ["bench"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-markers = ["docker: needs a running Docker daemon"]
+markers = [
+    "docker: needs a running Docker daemon",
+    "internet: needs outbound internet through the proxy",
+]
 ```
 
 ### `.github/workflows/ci.yml`
