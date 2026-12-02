@@ -24,7 +24,7 @@ Every file, what it holds, and its owner Unit. No file has two owners. Unit 01 c
 | `docker/harness/Dockerfile` | Harness image (Debian slim plus tools; no Harness binaries, no secrets) | 04 |
 | `src/bench/telemetry.py` | Headline Run Metrics from a Run's telemetry file | 05 |
 | `docker/proxy/addon.py` | mitmproxy addon writing `egress.jsonl` | 05 |
-| `docker/collector/config.yaml` | OTEL collector config: OTLP in, egress log tail in, one JSONL file out | 05 |
+| `docker/collector/config.yaml` | OTEL collector config: OTLP traces, metrics, and logs in, egress log tail in, one JSONL file out | 05 |
 | `src/bench/adapters/__init__.py` | Adapter registry | 06 |
 | `src/bench/adapters/omp.py` | omp Adapter | 06 |
 | `docker/harness/omp-config.yml` | omp config mounted into the Harness container | 06 |

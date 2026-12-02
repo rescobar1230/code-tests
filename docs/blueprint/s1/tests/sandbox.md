@@ -48,7 +48,7 @@ Seam: `bench.sandbox` (`interfaces/bench/sandbox.py`). Stories 15, 37, 42, 62. T
 
 ## Unit 05 files
 
-Unit 05 writes these two files verbatim. The Lead spike-proved both with mitmproxy 12.3.1 and otelcol-contrib 0.166.0; the Drafter re-ran them in a throwaway sandbox matching `__enter__` (records and spans both reach `telemetry.jsonl`). `file_log` is the receiver's current name; the `filelog` alias is deprecated.
+Unit 05 writes these two files verbatim. The Lead spike-proved both with mitmproxy 12.3.1 and otelcol-contrib 0.166.0; the Drafter re-ran them in a throwaway sandbox matching `__enter__` (records and spans both reach `telemetry.jsonl`). `file_log` is the receiver's current name; the `filelog` alias is deprecated. The `metrics` pipeline was added by Amendment Q#25 (see `index.md`) so omp's OTLP metrics also reach `telemetry.jsonl`; the amended config passes `otelcol-contrib validate` on the pinned image.
 
 ### `docker/proxy/addon.py`
 
@@ -98,6 +98,9 @@ exporters:
 service:
   pipelines:
     traces:
+      receivers: [otlp]
+      exporters: [file]
+    metrics:
       receivers: [otlp]
       exporters: [file]
     logs:
