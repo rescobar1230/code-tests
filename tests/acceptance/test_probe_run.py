@@ -14,6 +14,7 @@ import pytest
 from fakes.fake_adapter import FakeAdapter
 
 from bench.cli import main
+from bench.model import Adapter, HarnessContext, HarnessInvocation, HarnessOutcome
 
 FIXTURES = Path(__file__).parent.parent / "fixtures"
 TEST_CATALOG = FIXTURES / "catalog"
@@ -50,7 +51,7 @@ def _sub_env(tmp_path: Path, runs_dir: Path) -> dict[str, str]:
 def _run(
     args: list[str],
     runs_dir: Path,
-    adapter: FakeAdapter,
+    adapter: Adapter,
 ) -> tuple[int, io.StringIO, io.StringIO]:
     out = io.StringIO()
     err = io.StringIO()
@@ -104,6 +105,35 @@ def _assert_no_bench_resources() -> None:
 class _BrokenOut(io.StringIO):
     def write(self, s: str, /) -> int:
         raise BrokenPipeError(32, "Broken pipe")
+
+
+class _ListingAdapter:
+    """Delegate to FakeAdapter and record the Run's seeded worktree at invocation."""
+
+    def __init__(self, delegate: FakeAdapter, runs_dir: Path) -> None:
+        self._delegate = delegate
+        self._runs_dir = runs_dir
+        self.listings: list[list[str]] = []
+
+    @property
+    def name(self) -> str:
+        """Return the delegated Harness name."""
+        return self._delegate.name
+
+    @property
+    def required_secrets(self) -> tuple[str, ...]:
+        """Return the delegated secret names."""
+        return self._delegate.required_secrets
+
+    def invocation(self, prompt: str, context: HarnessContext) -> HarnessInvocation:
+        """Record the worktree listing, then delegate the invocation."""
+        run_dir = _run_dir(self._runs_dir)
+        self.listings.append(sorted(os.listdir(run_dir / "worktree")))
+        return self._delegate.invocation(prompt, context)
+
+    def outcome(self, exit_code: int, stdout: str) -> HarnessOutcome:
+        """Return the delegated outcome."""
+        return self._delegate.outcome(exit_code, stdout)
 
 
 @pytest.mark.docker
@@ -172,15 +202,17 @@ def test_a04_runs_do_not_share_worktree(
         first_runs,
         FakeAdapter("edit"),
     )
+    witness = _ListingAdapter(FakeAdapter("edit"), second_runs)
     second_code, _out, _err = _run(
         ["run", "--probe", "edit-ok", "--harness", "fake"],
         second_runs,
-        FakeAdapter("edit"),
+        witness,
     )
     assert first_code == 0
     assert second_code == 0
     first_run = _run_dir(first_runs)
     second_run = _run_dir(second_runs)
+    assert witness.listings == [["README.md"]]
     assert _record(first_run)["verdict"] == "pass"
     assert _record(second_run)["verdict"] == "pass"
     for run_dir in (first_run, second_run):
