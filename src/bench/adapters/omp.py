@@ -30,10 +30,10 @@ NO_AGENT_END = "no agent_end event"
 def _last_agent_end(stdout: str) -> dict[str, object] | None:
     """Return the last JSON object whose ``type`` is ``agent_end``."""
     last_end: dict[str, object] | None = None
-    for line in stdout.splitlines():
+    for line in stdout.split("\n"):
         try:
             event: object = json.loads(line)
-        except json.JSONDecodeError:
+        except json.JSONDecodeError, RecursionError:
             continue
         if isinstance(event, dict) and event.get("type") == "agent_end":
             last_end = event
