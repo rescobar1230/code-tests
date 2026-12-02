@@ -49,6 +49,10 @@ CHECK_CAP_SECONDS = 120
 CA_WAIT_SECONDS = 30
 
 _CHECK_DIR = "/check"
+_ADDON_PATH = "/addon.py"
+_COLLECTOR_CONFIG_PATH = "/etc/otelcol-contrib/config.yaml"
+_PROXY_CA_DIR = "/home/mitmproxy/.mitmproxy"
+_TELEMETRY_DIR = "/out"
 _DOCKER_TIMEOUT_SECONDS = 60
 _BUILD_TIMEOUT_SECONDS = 900
 _STOP_TIMEOUT_SECONDS = 30
@@ -74,7 +78,7 @@ def _docker(
     )
 
 
-def _first_line(result: subprocess.CompletedProcess[str]) -> str:
+def _docker_error_line(result: subprocess.CompletedProcess[str]) -> str:
     """Return docker's first non-empty stderr line, then stdout, then the status."""
     for stream in (result.stderr, result.stdout):
         for line in stream.splitlines():
@@ -98,25 +102,20 @@ def _checked(
     except OSError as exc:
         raise SandboxError(f"docker {verb}: {exc}") from exc
     if result.returncode != 0:
-        raise SandboxError(f"docker {verb}: {_first_line(result)}")
+        raise SandboxError(f"docker {verb}: {_docker_error_line(result)}")
     return result
 
 
-def _best_effort(args: Sequence[str]) -> None:
-    """Run ``docker`` and swallow every failure."""
+def _best_effort(
+    args: Sequence[str],
+    *,
+    environ: Mapping[str, str] | None = None,
+) -> subprocess.CompletedProcess[str] | None:
+    """Run ``docker`` and return the result, or ``None`` on any failure."""
     try:
-        _docker(args, timeout=_STOP_TIMEOUT_SECONDS)
+        return _docker(args, timeout=_STOP_TIMEOUT_SECONDS, environ=environ)
     except OSError, subprocess.SubprocessError:
-        return
-
-
-def _best_effort_stdout(args: Sequence[str]) -> str:
-    """Run ``docker`` and return stdout, or the empty string on any failure."""
-    try:
-        result = _docker(args, timeout=_STOP_TIMEOUT_SECONDS)
-    except OSError, subprocess.SubprocessError:
-        return ""
-    return result.stdout if result.returncode == 0 else ""
+        return None
 
 
 def _mount_argument(source: Path, target: str, *, read_only: bool) -> str:
@@ -177,9 +176,11 @@ def ensure_harness_image(assets_dir: Path) -> None:
     try:
         probe = _docker(["image", "inspect", image], timeout=_DOCKER_TIMEOUT_SECONDS)
     except subprocess.TimeoutExpired as exc:
-        raise SandboxError(f"docker image: timed out after {_DOCKER_TIMEOUT_SECONDS:g}s") from exc
+        raise SandboxError(
+            f"docker image inspect: timed out after {_DOCKER_TIMEOUT_SECONDS:g}s"
+        ) from exc
     except OSError as exc:
-        raise SandboxError(f"docker image: {exc}") from exc
+        raise SandboxError(f"docker image inspect: {exc}") from exc
     if probe.returncode == 0:
         return
     context = assets_dir / "docker" / "harness"
@@ -243,12 +244,9 @@ class Sandbox:
         Raises ``SandboxError`` when any step fails or the CA file does not
         appear within ``CA_WAIT_SECONDS``; whatever was created is removed first.
         """
-        paths = self._paths
-        for directory in (paths.worktree, paths.home, paths.ca_dir, paths.telemetry_dir):
-            directory.mkdir(parents=True, exist_ok=True)
-        paths.egress_file.write_text("", encoding="utf-8")
         # Adapted from https://github.com/SREGym/SREGym/blob/41ddeeaca5806912e3a8043b5487104e09b74d4d/sregym/service/docker_egress.py#L193-L256 (MIT), SREGym  # noqa: E501
         try:
+            self._create_layout()
             _checked(
                 "network create",
                 ["network", "create", "--internal", "--label", self._label, self._network_name],
@@ -259,6 +257,19 @@ class Sandbox:
             self._cleanup()
             raise
         return self
+
+    def _create_layout(self) -> None:
+        """Create the Run's directories and empty egress file, mapping ``OSError``."""
+        paths = self._paths
+        for directory in (paths.worktree, paths.home, paths.ca_dir, paths.telemetry_dir):
+            try:
+                directory.mkdir(parents=True, exist_ok=True)
+            except OSError as exc:
+                raise SandboxError(f"create {directory}: {exc}") from exc
+        try:
+            paths.egress_file.write_text("", encoding="utf-8")
+        except OSError as exc:
+            raise SandboxError(f"create {paths.egress_file}: {exc}") from exc
 
     def _start_collector(self) -> None:
         """Start the collector container on this Run's network."""
@@ -279,9 +290,9 @@ class Sandbox:
                 "--user",
                 _user_argument(),
                 "--mount",
-                _mount_argument(config, "/etc/otelcol-contrib/config.yaml", read_only=True),
+                _mount_argument(config, _COLLECTOR_CONFIG_PATH, read_only=True),
                 "--mount",
-                _mount_argument(self._paths.telemetry_dir, "/out", read_only=False),
+                _mount_argument(self._paths.telemetry_dir, _TELEMETRY_DIR, read_only=False),
                 COLLECTOR_IMAGE,
             ],
         )
@@ -302,22 +313,23 @@ class Sandbox:
                 "--network-alias",
                 "proxy",
                 "--mount",
-                _mount_argument(addon, "/addon.py", read_only=True),
+                _mount_argument(addon, _ADDON_PATH, read_only=True),
                 "--mount",
-                _mount_argument(self._paths.ca_dir, "/home/mitmproxy/.mitmproxy", read_only=False),
+                _mount_argument(self._paths.ca_dir, _PROXY_CA_DIR, read_only=False),
                 "--mount",
-                _mount_argument(self._paths.telemetry_dir, "/out", read_only=False),
+                _mount_argument(self._paths.telemetry_dir, _TELEMETRY_DIR, read_only=False),
                 PROXY_IMAGE,
                 "mitmdump",
                 "--listen-port",
                 "8080",
                 "-s",
-                "/addon.py",
+                _ADDON_PATH,
             ],
         )
         _checked("network connect", ["network", "connect", "bridge", self._proxy_name])
         _checked("start", ["start", self._proxy_name])
         ca_file = self._paths.ca_dir / "mitmproxy-ca-cert.pem"
+        # Adapted from https://github.com/SREGym/SREGym/blob/41ddeeaca5806912e3a8043b5487104e09b74d4d/sregym/service/docker_egress.py#L332-L358 (MIT), SREGym  # noqa: E501
         deadline = time.monotonic() + CA_WAIT_SECONDS
         while time.monotonic() < deadline:
             try:
@@ -348,12 +360,14 @@ class Sandbox:
         """Stop the proxy then the collector and remove every labelled resource."""
         _best_effort(["stop", self._proxy_name])
         _best_effort(["stop", self._collector_name])
-        containers = _best_effort_stdout(["ps", "-aq", "--filter", f"label={self._label}"])
-        for container in containers.split():
-            _best_effort(["rm", "-f", container])
-        networks = _best_effort_stdout(["network", "ls", "-q", "--filter", f"label={self._label}"])
-        for network in networks.split():
-            _best_effort(["network", "rm", network])
+        containers = _best_effort(["ps", "-aq", "--filter", f"label={self._label}"])
+        if containers is not None and containers.returncode == 0:
+            for container in containers.stdout.split():
+                _best_effort(["rm", "-f", container])
+        networks = _best_effort(["network", "ls", "-q", "--filter", f"label={self._label}"])
+        if networks is not None and networks.returncode == 0:
+            for network in networks.stdout.split():
+                _best_effort(["network", "rm", network])
 
     def context(self) -> HarnessContext:
         """Return the in-container facts an Adapter needs.
@@ -402,6 +416,7 @@ class Sandbox:
         this returns.
         """
         self._prepare_mount_parents(invocation.mounts)
+        # Adapted from https://github.com/Ataraxy-Labs/sem/blob/099315b0edbf26d9214cf15f1d2fb88946d8a1d1/witness/sandbox.py#L51-L71 (Apache-2.0), Ataraxy-Labs  # noqa: E501
         args = [
             "--name",
             self._harness_name,
@@ -458,11 +473,11 @@ class Sandbox:
         started = time.monotonic()
         _checked("create", ["create", *args], environ=environ)
         try:
-            _checked("start", ["start", name])
-            timed_out, exit_code = self._await_exit(name, cap_seconds)
-            logs = _checked("logs", ["logs", name])
+            _checked("start", ["start", name], environ=environ)
+            timed_out, exit_code = self._await_exit(name, cap_seconds, environ)
+            logs = _checked("logs", ["logs", name], environ=environ)
         finally:
-            _best_effort(["rm", "-f", name])
+            _best_effort(["rm", "-f", name], environ=environ)
         return ExecResult(
             exit_code=exit_code,
             stdout=logs.stdout,
@@ -471,18 +486,23 @@ class Sandbox:
             seconds=time.monotonic() - started,
         )
 
-    def _await_exit(self, name: str, cap_seconds: int) -> tuple[bool, int]:
+    def _await_exit(
+        self,
+        name: str,
+        cap_seconds: int,
+        environ: Mapping[str, str] | None,
+    ) -> tuple[bool, int]:
         """Wait for the container to exit, killing it at ``cap_seconds``."""
         try:
-            result = _docker(["wait", name], timeout=cap_seconds)
+            result = _docker(["wait", name], timeout=cap_seconds, environ=environ)
         except subprocess.TimeoutExpired:
-            _best_effort(["kill", name])
-            _best_effort(["wait", name])
+            _best_effort(["kill", name], environ=environ)
+            _best_effort(["wait", name], environ=environ)
             return True, 137
         except OSError as exc:
             raise SandboxError(f"docker wait: {exc}") from exc
         if result.returncode != 0:
-            raise SandboxError(f"docker wait: {_first_line(result)}")
+            raise SandboxError(f"docker wait: {_docker_error_line(result)}")
         try:
             return False, int(result.stdout.strip())
         except ValueError as exc:
@@ -502,6 +522,7 @@ class Sandbox:
         is removed before this returns.
         """
         cap_seconds = CHECK_CAP_SECONDS
+        # Adapted from https://github.com/Ataraxy-Labs/sem/blob/099315b0edbf26d9214cf15f1d2fb88946d8a1d1/witness/sandbox.py#L51-L71 (Apache-2.0), Ataraxy-Labs  # noqa: E501
         args = [
             "--name",
             self._check_name,
