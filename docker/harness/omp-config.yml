@@ -1,0 +1,7 @@
+modelRoles:
+  default: claude-code/claude-opus-5-5:medium
+update:
+  auto: false
+setupVersion: 3
+dev:
+  autoqaConsent: denied

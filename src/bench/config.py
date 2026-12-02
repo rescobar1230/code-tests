@@ -5,13 +5,19 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
+from bench.errors import ConfigError, MissingSecretError
+
 
 def repo_root() -> Path:
     """Return the repository root: the nearest ancestor of this file holding ``pyproject.toml``.
 
     The result is absolute (this file's path is resolved first).
     """
-    raise NotImplementedError
+    here = Path(__file__).resolve()
+    for parent in here.parents:
+        if (parent / "pyproject.toml").is_file():
+            return parent
+    raise ConfigError(f"no pyproject.toml above {here}")
 
 
 def runs_root(environ: Mapping[str, str]) -> Path:
@@ -20,7 +26,10 @@ def runs_root(environ: Mapping[str, str]) -> Path:
     ``BENCH_RUNS_DIR`` when set and non-empty, otherwise ``repo_root() / "runs"``.
     An override is returned as ``Path(value)``, unresolved; nothing is created.
     """
-    raise NotImplementedError
+    override = environ.get("BENCH_RUNS_DIR")
+    if override:
+        return Path(override)
+    return repo_root() / "runs"
 
 
 def catalog_root(environ: Mapping[str, str]) -> Path:
@@ -29,7 +38,10 @@ def catalog_root(environ: Mapping[str, str]) -> Path:
     ``BENCH_CATALOG_DIR`` when set and non-empty, otherwise ``repo_root() / "catalog"``.
     An override is returned as ``Path(value)``, unresolved; nothing is checked.
     """
-    raise NotImplementedError
+    override = environ.get("BENCH_CATALOG_DIR")
+    if override:
+        return Path(override)
+    return repo_root() / "catalog"
 
 
 def check_secrets(names: Sequence[str], environ: Mapping[str, str]) -> None:
@@ -37,4 +49,6 @@ def check_secrets(names: Sequence[str], environ: Mapping[str, str]) -> None:
 
     Never reads, returns, or logs a value.
     """
-    raise NotImplementedError
+    for name in names:
+        if not environ.get(name):
+            raise MissingSecretError(name)

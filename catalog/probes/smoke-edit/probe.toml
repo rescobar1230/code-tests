@@ -1,0 +1,3 @@
+id = "smoke-edit"
+prompt = "In greeting.txt, change the word hello to goodbye. Change nothing else."
+cap_seconds = 300
