@@ -10,6 +10,7 @@ Every file, what it holds, and its owner Unit. No file has two owners. Unit 01 c
 | `.gitignore` | Ignore rules (full text below) | 01 |
 | `pyproject.toml` | Package metadata, dev tools, tool config (full text below) | 01 |
 | `.github/workflows/ci.yml` | CI workflow (full text below) | 01 |
+| `scripts/blueprint-credentials.sh` | Credentials wizard; written by the Lead during drafting, owned by no Unit |
 | `scripts/check_interfaces.py` | Interface drift check (see `materials.md`, Commands) | 01 |
 | `src/bench/__init__.py` | Package docstring only | 01 |
 | `src/bench/model.py` | Shared value types; copied verbatim from `interfaces/bench/model.py` | 01 |
@@ -73,6 +74,7 @@ Every file, what it holds, and its owner Unit. No file has two owners. Unit 01 c
 ### `.gitignore`
 
 ```
+.env
 .venv/
 __pycache__/
 *.egg-info/
