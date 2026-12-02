@@ -12,13 +12,18 @@ error.
 
 from __future__ import annotations
 
+import tomllib
 from pathlib import Path
 
+from bench.errors import CatalogError
 from bench.model import ProbeSpec
 
 DEFAULT_CAP_SECONDS = 600
 MAX_CAP_SECONDS = 600
 DEFAULT_CHECK = "bash check.sh"
+
+_KNOWN_KEYS = frozenset({"id", "prompt", "cap_seconds", "check"})
+_NON_COMPONENT_IDS = frozenset({"", ".", ".."})
 
 
 def load_probe(catalog_dir: Path, probe_id: str) -> ProbeSpec:
@@ -51,7 +56,76 @@ def load_probe(catalog_dir: Path, probe_id: str) -> ProbeSpec:
     - ``missing fixture/ directory``;
     - ``missing check/ directory``.
     """
-    raise NotImplementedError
+    prefix = f"probe {probe_id}: "
+    probes_root = catalog_dir / "probes"
+    if (
+        probe_id in _NON_COMPONENT_IDS
+        or "/" in probe_id
+        or "\x00" in probe_id
+        or not (probes_root / probe_id).is_dir()
+    ):
+        raise CatalogError(f"{prefix}not found under {probes_root}")
+
+    toml_path = probes_root / probe_id / "probe.toml"
+    if not toml_path.exists():
+        raise CatalogError(f"{prefix}missing probe.toml")
+
+    try:
+        raw = toml_path.read_bytes()
+    except OSError as exc:
+        raise CatalogError(f"{prefix}cannot read probe.toml: {exc.strerror}") from exc
+
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise CatalogError(f"{prefix}probe.toml is not UTF-8") from exc
+
+    try:
+        data = tomllib.loads(text)
+    except tomllib.TOMLDecodeError as exc:
+        raise CatalogError(f"{prefix}invalid probe.toml: {exc}") from exc
+
+    unknown = sorted(set(data) - _KNOWN_KEYS)
+    if unknown:
+        raise CatalogError(f"{prefix}unknown key {unknown[0]}")
+
+    raw_id = data.get("id")
+    if not isinstance(raw_id, str) or raw_id != probe_id:
+        raise CatalogError(f"{prefix}id must equal the directory name")
+
+    prompt = data.get("prompt")
+    if not isinstance(prompt, str) or not prompt:
+        raise CatalogError(f"{prefix}prompt must be a non-empty string")
+
+    cap_seconds = data.get("cap_seconds", DEFAULT_CAP_SECONDS)
+    if (
+        isinstance(cap_seconds, bool)
+        or not isinstance(cap_seconds, int)
+        or not 1 <= cap_seconds <= MAX_CAP_SECONDS
+    ):
+        raise CatalogError(f"{prefix}cap_seconds must be an integer from 1 to {MAX_CAP_SECONDS}")
+
+    check_command = data.get("check", DEFAULT_CHECK)
+    if not isinstance(check_command, str) or not check_command:
+        raise CatalogError(f"{prefix}check must be a non-empty string")
+
+    resolved_probe = catalog_dir.resolve() / "probes" / probe_id
+    fixture_dir = resolved_probe / "fixture"
+    if not fixture_dir.is_dir():
+        raise CatalogError(f"{prefix}missing fixture/ directory")
+
+    check_dir = resolved_probe / "check"
+    if not check_dir.is_dir():
+        raise CatalogError(f"{prefix}missing check/ directory")
+
+    return ProbeSpec(
+        id=probe_id,
+        prompt=prompt,
+        cap_seconds=cap_seconds,
+        fixture_dir=fixture_dir,
+        check_dir=check_dir,
+        check_command=check_command,
+    )
 
 
 def list_probes(catalog_dir: Path) -> tuple[ProbeSpec, ...]:
@@ -62,4 +136,8 @@ def list_probes(catalog_dir: Path) -> tuple[ProbeSpec, ...]:
     missing ``probes`` directory yields an empty tuple. The first invalid
     Probe, in that order, raises its ``CatalogError``.
     """
-    raise NotImplementedError
+    probes_root = catalog_dir / "probes"
+    if not probes_root.is_dir():
+        return ()
+    probe_ids = sorted(entry.name for entry in probes_root.iterdir() if entry.is_dir())
+    return tuple(load_probe(catalog_dir, probe_id) for probe_id in probe_ids)
