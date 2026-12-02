@@ -37,6 +37,10 @@
 | 08 | Run executor |
 | 09 | Assembly: scheduler and CLI |
 
+## Approval
+
+Approved by the user on 2026-12-02 (issue #3, label `blueprint:approved`). Approval confirms every seam in `tests/` as user-confirmed.
+
 ## Amendment log
 
 None.
