@@ -1,0 +1,3 @@
+id = "empty-check"
+prompt = "empty check prompt"
+check = ""

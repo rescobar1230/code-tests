@@ -1,0 +1,3 @@
+id = "cap-string"
+prompt = "cap string prompt"
+cap_seconds = "60"

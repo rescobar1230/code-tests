@@ -1,0 +1,4 @@
+id = "slow"
+prompt = "slow prompt"
+cap_seconds = 3
+check = "bash check.sh"
