@@ -7,6 +7,7 @@ object per line (``resourceSpans``, ``resourceLogs``, or ``resourceMetrics``).
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 from bench.model import Headline
@@ -79,11 +80,11 @@ def _span_tokens(resource_spans: object) -> int:
                 continue
             for span in spans:
                 if isinstance(span, dict):
-                    total += _attribute_token_total(span.get("attributes"))
+                    total += _chat_token_total(span.get("attributes"))
     return total
 
 
-def _attribute_token_total(attributes: object) -> int:
+def _chat_token_total(attributes: object) -> int:
     """Return one span's chat token total from its attribute list."""
     if not isinstance(attributes, list):
         return 0
@@ -156,6 +157,8 @@ def _int_value(value: object) -> int:
     if isinstance(raw, int):
         return raw
     if isinstance(raw, str):
+        if re.fullmatch(r"-?[0-9]+", raw) is None:
+            return 0
         try:
             return int(raw)
         except ValueError:
