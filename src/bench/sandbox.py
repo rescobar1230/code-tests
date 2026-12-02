@@ -124,6 +124,14 @@ def _mount_argument(source: Path, target: str, *, read_only: bool) -> str:
     return f"{options},readonly" if read_only else options
 
 
+def _create_directory(path: Path) -> None:
+    """Create ``path`` and its parents, mapping ``OSError`` to ``SandboxError``."""
+    try:
+        path.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        raise SandboxError(f"create {path}: {exc}") from exc
+
+
 def _user_argument() -> str:
     """Return the host uid and gid as Docker's ``--user`` value."""
     return f"{os.getuid()}:{os.getgid()}"
@@ -262,10 +270,7 @@ class Sandbox:
         """Create the Run's directories and empty egress file, mapping ``OSError``."""
         paths = self._paths
         for directory in (paths.worktree, paths.home, paths.ca_dir, paths.telemetry_dir):
-            try:
-                directory.mkdir(parents=True, exist_ok=True)
-            except OSError as exc:
-                raise SandboxError(f"create {directory}: {exc}") from exc
+            _create_directory(directory)
         try:
             paths.egress_file.write_text("", encoding="utf-8")
         except OSError as exc:
@@ -460,7 +465,7 @@ class Sandbox:
             if parent == container_home:
                 continue
             host_parent = self._paths.home / parent.relative_to(container_home)
-            host_parent.mkdir(parents=True, exist_ok=True)
+            _create_directory(host_parent)
 
     def _run_container(
         self,
