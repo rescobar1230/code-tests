@@ -33,7 +33,7 @@ Every file, what it holds, and its owner Unit. No file has two owners. Unit 01 c
 | `src/bench/scheduler.py` | Suite id, Run planning, serial Suite execution | 09 |
 | `src/bench/cli.py` | `bench` command line | 09 |
 | `src/bench/__main__.py` | `python -m bench` entry | 09 |
-| `tests/conftest.py` | Shared fixtures: `docker_required` marker skip, tmp runs dir, fixed clock | 01 |
+| `tests/conftest.py` | Shared fixtures and the marker gates (`docker`, `internet`), harness image, tmp runs dir, fixed clock; copied verbatim from `interfaces/tests/conftest.py` | 01 |
 | `tests/fakes/__init__.py` | Empty | 01 |
 | `tests/fakes/fake_adapter.py` | Scripted stand-in Harness (see `interfaces/tests/fakes/fake_adapter.py`) | 01 |
 | `tests/fixtures/catalog/probes/edit-ok/…` | Test Probe: fixture, Check, `probe.toml` (fixtures manifest) | 01 |
@@ -52,6 +52,8 @@ Every file, what it holds, and its owner Unit. No file has two owners. Unit 01 c
 | `tests/acceptance/test_probe_run.py` | Rows `A*` from `tests/acceptance.md` (Docker) | 01 |
 
 `runs/` is output, ignored by git, and owned by no Unit.
+
+Shared test helpers live only in `tests/conftest.py` and `tests/fakes/`. A helper used by one test module only (for example `_docker`, `_ps`, `_nets`, and the A04 wrapper adapter) is private to that module and needs no file of its own (`conventions.md`, Tests).
 
 ## Module boundaries
 

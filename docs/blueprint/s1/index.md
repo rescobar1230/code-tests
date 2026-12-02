@@ -43,4 +43,4 @@ Approved by the user on 2026-12-02 (issue #3, label `blueprint:approved`). Appro
 
 ## Amendment log
 
-None.
+- **2026-12-02, Q#21, Option 2** (user answer on #21). `conventions.md`, Processes and Docker: the `subprocess.run` keyword rule holds for `src/` and every test except the `sub` rows of `tests/cli.md`, which compare bytes; the Docker-only-from-`bench.sandbox` rule is scoped to `src/`. `conventions.md`, Tests: module-private test helpers are allowed; shared helpers stay in `tests/conftest.py` and `tests/fakes/`. `tests/cli.md` Literals: `sub` call literal states `check=False` and the redirect form. `tests/acceptance.md` A04: adds a direct check that the second Run's worktree has no `answer.txt` when its Harness `invocation` is built. `structure.md` and `sequence.md` aligned. Work orders unchanged.
