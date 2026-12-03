@@ -486,7 +486,7 @@ def test_a18_subprocess_reports_missing_token(
 
 
 @pytest.mark.docker
-def test_a19_broken_stdout_returns_one_error_line(
+def test_a19_broken_stdout_ends_err_with_broken_pipe_line(
     runs_dir: Path,
     harness_image: None,
 ) -> None:
@@ -501,6 +501,6 @@ def test_a19_broken_stdout_returns_one_error_line(
     )
     assert code == 1
     lines = err.getvalue().splitlines()
-    assert len(lines) == 1
-    assert lines[0].startswith("bench: ")
+    assert lines[-1] == "bench: cannot write to stdout: Broken pipe"
+    assert all(line.startswith("bench: ") for line in lines)
     assert "Traceback" not in err.getvalue()

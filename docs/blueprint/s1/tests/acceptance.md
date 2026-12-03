@@ -24,7 +24,7 @@ Environment for every automated row unless stated: `BENCH_CATALOG_DIR=tests/fixt
 | A16 | 1, 4 | Subprocess `.venv/bin/bench run --probe no-such-probe` | Exit 1; stderr is one line starting `bench: ` and containing `no-such-probe`. | |
 | A17 | 36 | Subprocess `.venv/bin/bench run --probe edit-ok --harness nope` | Exit 1; stderr one line starting `bench: ` containing `nope`. | |
 | A18 | 42 | Subprocess `.venv/bin/bench run --probe edit-ok` with `CLAUDE_CODE_OAUTH_TOKEN` removed from the environment | Exit 1; stderr one line `bench: missing secret CLAUDE_CODE_OAUTH_TOKEN: export it from your secret store`. No container labelled `bench.run` exists. | docker |
-| A19 | 1 | In-process `main(["run", "--probe", "edit-ok", "--harness", "fake"], …)` with `out` a text stream whose `write` raises `BrokenPipeError` | `main` returns 1; `err` holds exactly one line, starting `bench: `; no traceback text in `err`. | docker |
+| A19 | 1 | In-process `main(["run", "--probe", "edit-ok", "--harness", "fake"], …)` with `out` a text stream whose `write` raises `BrokenPipeError` | `main` returns 1; last line of `err` is `bench: cannot write to stdout: Broken pipe`; every line of `err` starts `bench: `; `err` does not contain `Traceback`. | docker |
 
 ## Manual rows
 
