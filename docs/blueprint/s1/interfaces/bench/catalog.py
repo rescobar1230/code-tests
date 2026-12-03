@@ -33,12 +33,19 @@ def load_probe(catalog_dir: Path, probe_id: str) -> ProbeSpec:
     of (first failing check wins, in this order):
 
     - ``not found under <catalog_dir / "probes">``: the Probe directory is
-      absent, or ``probe_id`` is not a single path component (``""``, ``"."``,
-      ``".."``, or containing ``/`` or NUL); the path is rendered with ``str()``;
-    - ``missing probe.toml``;
-    - ``cannot read probe.toml: <reason>``: opening or reading the file raised
-      ``OSError``; ``<reason>`` is the error's ``strerror`` (for example
-      ``Permission denied``);
+      absent or not a directory, or ``probe_id`` is not a single path
+      component (``""``, ``"."``, ``".."``, or containing ``/`` or NUL); the
+      path is rendered with ``str()``;
+    - ``<path>: cannot read: <reason>``: ``stat`` of the Probe directory
+      (``<path>`` is ``<catalog_dir>/probes/<probe_id>``), ``fixture/``, or
+      ``check/`` raised an ``OSError`` other than ``FileNotFoundError`` or
+      ``NotADirectoryError`` (for example ``Permission denied`` when a parent
+      directory is not searchable); each is checked at its place in this list;
+    - ``missing probe.toml``: ``stat`` of ``probe.toml`` raised
+      ``FileNotFoundError`` or ``NotADirectoryError``;
+    - ``cannot read probe.toml: <reason>``: ``stat``, opening, or reading the
+      file raised any other ``OSError``; ``<reason>`` is the error's
+      ``strerror`` (for example ``Permission denied``);
     - ``probe.toml is not UTF-8``: the bytes do not decode as UTF-8;
     - ``invalid probe.toml: <tomllib detail>``: the file is not valid TOML;
     - ``unknown key <key>``: the first unknown key in sorted order;
@@ -48,8 +55,11 @@ def load_probe(catalog_dir: Path, probe_id: str) -> ProbeSpec:
     - ``cap_seconds must be an integer from 1 to 600``: not an integer (a TOML
       boolean, float, or string is rejected) or outside 1 to 600;
     - ``check must be a non-empty string``: not a string, or ``""``;
-    - ``missing fixture/ directory``;
-    - ``missing check/ directory``.
+    - ``missing fixture/ directory``: absent or not a directory;
+    - ``missing check/ directory``: absent or not a directory.
+
+    Existence is decided by ``stat``, never by ``Path.is_dir`` or
+    ``Path.exists`` (which report an unreadable path as absent).
     """
     raise NotImplementedError
 
@@ -59,7 +69,14 @@ def list_probes(catalog_dir: Path) -> tuple[ProbeSpec, ...]:
 
     Each subdirectory of ``probes`` is one Probe, loaded with ``load_probe``
     in sorted name order; entries that are not directories are ignored. A
-    missing ``probes`` directory yields an empty tuple. The first invalid
-    Probe, in that order, raises its ``CatalogError``.
+    missing ``probes`` directory, or a ``probes`` that is not a directory,
+    yields an empty tuple. The first invalid Probe, in that order, raises its
+    ``CatalogError``.
+
+    When ``stat`` of ``probes`` or of an entry, or listing ``probes``, raises
+    an ``OSError`` other than ``FileNotFoundError`` or ``NotADirectoryError``,
+    raises ``CatalogError`` ``<path>: cannot read: <reason>``, where
+    ``<path>`` is the path that failed and ``<reason>`` the error's
+    ``strerror``.
     """
     raise NotImplementedError

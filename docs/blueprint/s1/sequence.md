@@ -32,15 +32,17 @@ Every id range and class list lives here once. Drafters copy from this table.
 
 | Seam | Drafter | `interfaces/` paths | Row prefix and range | Stories | Fixtures read | Fixtures authored | Shared types imported |
 |---|---|---|---|---|---|---|---|
-| config | DraftConfigCatalog | `bench/config.py` | `CFG-01`..`CFG-19` | 42 | none | none | `errors.MissingSecretError` |
-| catalog | DraftConfigCatalog | `bench/catalog.py` | `CAT-01`..`CAT-32` | 70, 71 | `tests/fixtures/catalog/**`, `tests/fixtures/catalog-bad/**` | `tests/fixtures/catalog/probes/edit-ok/**`, `tests/fixtures/catalog/probes/slow/**`, `tests/fixtures/catalog-bad/**` | `model.ProbeSpec`, `errors.CatalogError` |
-| telemetry | DraftTelemetryOmp | `bench/telemetry.py` | `TEL-01`..`TEL-17` | 62 | `tests/fixtures/telemetry/*.jsonl` | none (all four exist) | `model.Headline` |
+| config | DraftConfigCatalog | `bench/config.py` | `CFG-01`..`CFG-20` | 42 | none | none | `errors.MissingSecretError`, `errors.ConfigError` |
+| catalog | DraftConfigCatalog | `bench/catalog.py` | `CAT-01`..`CAT-34` | 70, 71 | `tests/fixtures/catalog/**`, `tests/fixtures/catalog-bad/**` | `tests/fixtures/catalog/probes/edit-ok/**`, `tests/fixtures/catalog/probes/slow/**`, `tests/fixtures/catalog-bad/**` | `model.ProbeSpec`, `errors.CatalogError` |
+| telemetry | DraftTelemetryOmp | `bench/telemetry.py` | `TEL-01`..`TEL-18` | 62 | `tests/fixtures/telemetry/*.jsonl` | none (all four exist) | `model.Headline`, `errors.BenchError` |
 | omp | DraftTelemetryOmp | `bench/adapters/__init__.py`, `bench/adapters/omp.py` | `OMP-01`..`OMP-29` | 36 | `tests/fixtures/omp/*.jsonl` | none (all three exist) | `model.Adapter`, `HarnessContext`, `HarnessInvocation`, `HarnessOutcome`, `Mount`, `errors.AdapterError` |
-| sandbox | DraftSandboxExecutor | `bench/sandbox.py` | `SBX-01`..`SBX-29` | 15, 37, 42, 62 | `tests/fixtures/catalog/probes/edit-ok/**` | none | `model.ExecResult`, `HarnessContext`, `HarnessInvocation`, `ProbeSpec`, `errors.SandboxError` |
-| executor | DraftSandboxExecutor | `bench/executor.py` | `EXE-01`..`EXE-18` | 15, 25, 42, 71, 72 | `tests/fixtures/catalog/probes/**` | none | `model.*`, `errors.MissingSecretError` |
-| report | DraftReportCli | `bench/report.py` | `REP-01`..`REP-19` | 66 | none | none | `model.RunRecord`, `SuiteResult`, `Headline`, `Verdict`, `Flag`, `SubjectKind` |
-| cli | DraftReportCli | `bench/scheduler.py`, `bench/cli.py`, `bench/__main__.py` | `CLI-01`..`CLI-29` | 1, 4, 66 | `tests/fixtures/catalog/**` | none | `model.*`, `errors.BenchError` |
-| acceptance | Lead | none | `A01`..`A19`, `M01`..`M05` | all 12 | `tests/fixtures/catalog/**` | none | none |
+| sandbox | DraftSandboxExecutor | `bench/sandbox.py` | `SBX-01`..`SBX-32` | 15, 37, 42, 62 | `tests/fixtures/catalog/probes/edit-ok/**` | none | `model.ExecResult`, `HarnessContext`, `HarnessInvocation`, `ProbeSpec`, `errors.SandboxError` |
+| executor | DraftSandboxExecutor | `bench/executor.py` | `EXE-01`..`EXE-18` | 15, 25, 42, 71, 72 | `tests/fixtures/catalog/probes/**` | none | `model.*`, `errors.BenchError`, `config.check_secrets` |
+| report | DraftReportCli | `bench/report.py` | `REP-01`..`REP-20` | 66 | none | none | `model.RunRecord`, `SuiteResult`, `Headline`, `Verdict`, `Flag`, `SubjectKind` |
+| cli | DraftReportCli | `bench/scheduler.py`, `bench/cli.py`, `bench/__main__.py` | `CLI-01`..`CLI-33` | 1, 4, 66 | `tests/fixtures/catalog/**` | none | `model.*`, `errors.BenchError` |
+| sheets | Lead (Amendment Q#33) | none | `SHT-01`..`SHT-01` | 36, 37, 62, 70 | the Sheets in `tests/` | none | none |
+| interfaces | Lead (Amendment Q#33) | none | `INT-01`..`INT-01` | none | `interfaces/**` | none | none |
+| acceptance | Lead | none | `A01`..`A19`, `M01`..`M07` | all 12 | `tests/fixtures/catalog/**` | none | none |
 
 Shared test helpers (`tests/conftest.py`, `tests/fakes/fake_adapter.py`) are fixed by `interfaces/tests/` and `conventions.md`; every seam may use them. Module-private helpers follow `conventions.md`, Tests.
 

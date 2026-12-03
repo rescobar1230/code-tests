@@ -2,7 +2,7 @@
 
 | Function | Source | Author | Licence | Use | Traced against |
 |---|---|---|---|---|---|
-| `headline` | Python 3.14 standard library: `pathlib.Path.read_bytes`, `bytes.splitlines`, `bytes.decode("utf-8")`, `json.loads` (catch `UnicodeDecodeError` and `json.JSONDecodeError`, which is a `ValueError`); https://docs.python.org/3.14/library/json.html#json.loads | Python Software Foundation | PSF-2.0 (stdlib call, nothing copied) | pattern-only | TEL-01..TEL-17 |
+| `headline` | Python 3.14 standard library: `pathlib.Path.read_bytes`, `bytes.splitlines`, `bytes.decode("utf-8")`, `json.loads` (catch `UnicodeDecodeError` and `json.JSONDecodeError`, which is a `ValueError`); https://docs.python.org/3.14/library/json.html#json.loads | Python Software Foundation | PSF-2.0 (stdlib call, nothing copied) | pattern-only | TEL-01..TEL-18 |
 
 ## `headline`
 
@@ -13,6 +13,8 @@ try:
     raw = telemetry_file.read_bytes()
 except FileNotFoundError:
     raw = b""
+except OSError as exc:  # TEL-18: "<telemetry_file>: cannot read: <exc.strerror>"
+    raise BenchError(f"{telemetry_file}: cannot read: {exc.strerror}") from exc
 for line in raw.splitlines():
     try:
         doc = json.loads(line.decode("utf-8"))

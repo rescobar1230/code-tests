@@ -28,7 +28,7 @@ Environment for every automated row unless stated: `BENCH_CATALOG_DIR=tests/fixt
 
 ## Manual rows
 
-These need the real omp, a real model, and `CLAUDE_CODE_OAUTH_TOKEN`. They are not part of any Unit's done criteria (PROTOCOL §15).
+These need the real omp, a real model, and `CLAUDE_CODE_OAUTH_TOKEN`, except M06 and M07, which need only Docker and the repository. They are not part of any Unit's done criteria (PROTOCOL §15).
 
 | Id | Story | Steps | Expected |
 |---|---|---|---|
@@ -37,3 +37,5 @@ These need the real omp, a real model, and `CLAUDE_CODE_OAUTH_TOKEN`. They are n
 | M03 | 37 | 1. Complete M01. 2. Run `jq -r .url runs/<suite>/smoke-edit-r1/telemetry/egress.jsonl \| sed -E 's#(https?://[^/]+).*#\1#' \| sort -u` | Includes `https://api.anthropic.com`. |
 | M04 | 42 | 1. Complete M01. 2. Run `grep -rF "$CLAUDE_CODE_OAUTH_TOKEN" runs/<suite>` | No match. |
 | M05 | 15 | 1. Complete M01. 2. Run `docker ps -a --filter label=bench.run` | Empty. |
+| M06 | 70 | Run from the repository root. 1. `docker build -t bench-harness:s1 docker/harness`. 2. `d=$(mktemp -d); cp -R catalog/probes/smoke-edit/fixture/. "$d"/; printf 'goodbye world\n' > "$d/greeting.txt"`. 3. `docker run --rm --network none --user "$(id -u):$(id -g)" --mount type=bind,source="$d",target=/work,readonly --mount type=bind,source="$PWD/catalog/probes/smoke-edit/check",target=/check,readonly --workdir /check bench-harness:s1 bash check.sh; echo "rc=$?"`. 4. `printf 'hello world\n' > "$d/greeting.txt"` and repeat step 3. | Step 3 prints only `rc=0`. Step 4 prints `greeting.txt mismatch` then `rc=1`. |
+| M07 | 62 | Run from the repository root. 1. `o=$(mktemp -d); img=$(.venv/bin/python -c 'import bench.sandbox as s; print(s.COLLECTOR_IMAGE)')`. 2. `docker run --detach --name bench-m07-collector --user "$(id -u):$(id -g)" --publish 127.0.0.1:14318:4318 --mount type=bind,source="$PWD/docker/collector/config.yaml",target=/etc/otelcol-contrib/config.yaml,readonly --mount type=bind,source="$o",target=/out "$img"; sleep 4`. 3. `curl -sS -o /dev/null -w '%{http_code}\n' -H 'Content-Type: application/json' -d '{"resourceMetrics":[{"scopeMetrics":[{"metrics":[{"name":"m07","gauge":{"dataPoints":[{"asInt":"1","timeUnixNano":"1764612000000000000"}]}}]}]}]}' http://127.0.0.1:14318/v1/metrics`. 4. `docker stop bench-m07-collector; docker rm bench-m07-collector`. 5. `jq -r '.resourceMetrics[]?.scopeMetrics[]?.metrics[]?.name' "$o/telemetry.jsonl"`. | Step 3 prints `200`. Step 5 prints `m07` (OTLP metrics reach `telemetry.jsonl`, Amendment Q#25). `docker ps -a --filter name=bench-m07 -q` prints nothing. |

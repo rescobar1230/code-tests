@@ -1,4 +1,4 @@
-"""Rows CAT-01 to CAT-32: Probe catalog loading."""
+"""Rows CAT-01 to CAT-34: Probe catalog loading."""
 
 from __future__ import annotations
 
@@ -284,3 +284,36 @@ def test_cat_32_load_probe_checks_utf8_before_toml(tmp_path: Path) -> None:
     probe = _make_probe(tmp_path, "wrong-dir", "")
     (probe / "probe.toml").write_bytes(b'id = "other"\nzeta = "\xff"\n')
     _expect("probe wrong-dir: probe.toml is not UTF-8", tmp_path, "wrong-dir")
+
+
+def test_cat_33_list_probes_reports_unreadable_probes_dir(tmp_path: Path) -> None:
+    if os.geteuid() == 0:
+        pytest.skip("root can list a 0o000 directory")
+    shutil.copytree(TEST_CATALOG, tmp_path / "cat")
+    probes = tmp_path / "cat" / "probes"
+    probes.chmod(0o000)
+    try:
+        with pytest.raises(CatalogError) as excinfo:
+            list_probes(tmp_path / "cat")
+    finally:
+        probes.chmod(0o755)
+    assert str(excinfo.value) == f"{probes}: cannot read: Permission denied"
+
+
+def test_cat_34_unsearchable_catalog_is_not_reported_missing(tmp_path: Path) -> None:
+    if os.geteuid() == 0:
+        pytest.skip("root can search a 0o000 directory")
+    shutil.copytree(TEST_CATALOG, tmp_path / "cat")
+    catalog = tmp_path / "cat"
+    catalog.chmod(0o000)
+    try:
+        _expect(
+            f"probe edit-ok: {catalog / 'probes' / 'edit-ok'}: cannot read: Permission denied",
+            catalog,
+            "edit-ok",
+        )
+        with pytest.raises(CatalogError) as excinfo:
+            list_probes(catalog)
+    finally:
+        catalog.chmod(0o755)
+    assert str(excinfo.value) == f"{catalog / 'probes'}: cannot read: Permission denied"

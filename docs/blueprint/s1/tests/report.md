@@ -1,4 +1,4 @@
-# Test table: report (`REP-01`..`REP-19`)
+# Test table: report (`REP-01`..`REP-20`)
 
 Module: `bench.report`. Tests: `tests/test_report.py`. Story 66. No row needs Docker.
 
@@ -144,3 +144,4 @@ RunRecord(
 | REP-17 | `render_suite` | `render_suite(SuiteResult("20261201T180000Z", ()))` | `== REPORT_EMPTY`. | `render_suite` docstring (no rows when empty) |
 | REP-18 | `render_suite` | `render_suite(SuiteResult("20261201T180000Z", (REC_C,)))` | Last line of the result, plus `\n`, `== ROW_C`; the result ends with `\n`. | `render_suite` docstring (`|` in a cell escaped, fault text shown, one decimal: `599.99` → `600.0`) |
 | REP-19 | `write_suite_report` | `write_suite_report(SuiteResult("20261201T180000Z", (REC_A, REC_B)), <tmp>/runs/20261201T180000Z)` where `<tmp>/runs` does not exist | Returns `<tmp>/runs/20261201T180000Z/report.md`; file bytes equal `REPORT_AB` encoded UTF-8. | `write_suite_report` docstring; `SUITE_REPORT_FILE` |
+| REP-20 | `write_suite_report` | `(<tmp>/f).write_text("x\n")`; `write_suite_report(SuiteResult("20261201T180000Z", (REC_A,)), <tmp>/f/s)` | raises `BenchError` with `str(err) == f"{<tmp>}/f/s/report.md: cannot write Suite report: [Errno 20] Not a directory: '{<tmp>}/f/s'"` | `write_suite_report` docstring (`<path>: cannot write Suite report: <error>`); answer to #33 |

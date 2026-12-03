@@ -1,9 +1,12 @@
-"""Rows TEL-01 to TEL-17: headline metrics from collector telemetry."""
+"""Rows TEL-01 to TEL-18: headline metrics from collector telemetry."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
+from bench.errors import BenchError
 from bench.model import Headline
 from bench.telemetry import headline
 
@@ -156,3 +159,9 @@ def test_tel_17_headline_counts_across_repeated_content(tmp_path: Path) -> None:
     result = headline(_write(tmp_path, RUN_OK + RUN_OK), 0.0)
     assert result.tokens_total == 75158
     assert result.egress_requests == 4
+
+
+def test_tel_18_headline_reports_unreadable_file(tmp_path: Path) -> None:
+    with pytest.raises(BenchError) as excinfo:
+        headline(tmp_path, 1.0)
+    assert str(excinfo.value) == f"{tmp_path}: cannot read: Is a directory"

@@ -58,7 +58,11 @@ def main(
 
     ``out`` is flushed before returning. An ``OSError`` writing or flushing
     ``out`` becomes ``BenchError`` ``cannot write to stdout: <strerror>`` and
-    exits 1, overriding any other exit code.
+    exits 1, overriding any other exit code. This holds whatever ``out``'s
+    buffering, including help and usage text the parser writes to ``out``
+    (``argparse`` drops an ``OSError`` raised while it prints, so ``main``
+    records the first one itself). A write failure on ``err`` is out of scope
+    for Slice 1: no exit code or output is fixed for it.
     """
     raise NotImplementedError
 

@@ -1,4 +1,4 @@
-"""Rows SBX-01 to SBX-29: the Docker sandbox lifecycle."""
+"""Rows SBX-01 to SBX-32: the Docker sandbox lifecycle."""
 
 from __future__ import annotations
 
@@ -672,3 +672,46 @@ def test_sbx_29_ensure_harness_image_reports_build_errors(
         ensure_harness_image(bad)
     assert "build" in str(excinfo.value)
     assert _docker_raw("image", "inspect", "bench-harness:sbx-29").returncode == 1
+
+
+def test_sbx_30_seed_worktree_maps_copy_failure(tmp_path: Path) -> None:
+    if os.geteuid() == 0:
+        pytest.skip("root can read a 0o000 file")
+    source = tmp_path / "src"
+    source.mkdir()
+    (source / "a.txt").write_text("alpha\n", encoding="utf-8")
+    locked = source / "locked.txt"
+    locked.write_text("x\n", encoding="utf-8")
+    locked.chmod(0o000)
+    RunPaths.under(tmp_path / "sbx-30").worktree.mkdir(parents=True)
+    try:
+        with pytest.raises(SandboxError) as excinfo:
+            _sbx("sbx-30", tmp_path).seed_worktree(source)
+    finally:
+        locked.chmod(0o644)
+    assert str(excinfo.value).startswith(f"copy {source}: ")
+    assert "Permission denied" in str(excinfo.value)
+
+
+def test_sbx_31_enter_creates_run_dir_first(tmp_path: Path) -> None:
+    (tmp_path / "file").write_text("x\n", encoding="utf-8")
+    paths = RunPaths.under(tmp_path / "file" / "sbx-31")
+    with pytest.raises(SandboxError) as excinfo, Sandbox("sbx-31", paths, repo_root()):
+        pass
+    assert str(excinfo.value) == (
+        f"create {paths.run_dir}: [Errno 20] Not a directory: '{paths.run_dir}'"
+    )
+
+
+@pytest.mark.docker
+def test_sbx_32_enter_refuses_existing_run_dir(tmp_path: Path) -> None:
+    paths = RunPaths.under(tmp_path / "sbx-32")
+    paths.run_dir.mkdir()
+    with pytest.raises(SandboxError) as excinfo, Sandbox("sbx-32", paths, repo_root()):
+        pass
+    assert str(excinfo.value) == (
+        f"create {paths.run_dir}: [Errno 17] File exists: '{paths.run_dir}'"
+    )
+    assert os.listdir(paths.run_dir) == []
+    assert _ps("sbx-32") == ""
+    assert _nets("sbx-32") == ""

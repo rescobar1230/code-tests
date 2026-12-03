@@ -11,6 +11,8 @@
 
 1, 4, 15, 25, 36, 37, 42, 62, 66, 70, 71, 72.
 
+Partial stories: 1 (Tiers, Tasks, repeats, Faults, concurrency flags), 42 (GitHub, SOFA, Oracle credentials), and 66 (`infra`, Contamination, secret-leak flags, Fault status) are met only in their Slice 1 parts; the rest is scheduled in Slices 2, 4, 5 and 7 (`docs/blueprint/slice-plan.md`). Story 71's "each Probe capped at 10 minutes" is the Harness cap (`cap_seconds` ≤ 600); the Check has its own cap, `CHECK_CAP_SECONDS = 120`.
+
 ## Sheets
 
 - `index.md` (this file)
@@ -19,7 +21,7 @@
 - `conventions.md`: rules a reviewer checks against
 - `sequence.md`: Units, blocking edges, concurrency, seam contract
 - `interfaces/`: public stubs, one tree mirroring `src/`
-- `tests/<seam>.md`: test tables per seam; `tests/acceptance.md`
+- `tests/<seam>.md`: test tables per seam (including `tests/sheets.md` and `tests/interfaces.md`); `tests/acceptance.md`
 - `prior-art/<seam>.md`: Prior art per seam
 - `fixtures/`: hand-made fixtures, copied into place by Unit 01
 
@@ -47,3 +49,9 @@ Approved by the user on 2026-12-02 (issue #3, label `blueprint:approved`). Appro
 - **2026-12-02, Q#23, Option 1** (user answer on #23). Confirms the Q#21 narrowing in `conventions.md`, Processes and Docker: the Docker-only-from-`bench.sandbox` rule applies to `src/`; tests may call `docker` directly, through `subprocess.run` with an argument list, to observe state. `conventions.md`, Tests: the private-helper example now names each module's actual helpers. Work orders unchanged.
 - **2026-12-02, Q#25, Option 1** (user answer on #25). `tests/sandbox.md`, Unit 05 files: the verbatim `docker/collector/config.yaml` gains a `metrics` pipeline (`receivers: [otlp]`, `exporters: [file]`) between `traces` and `logs`, so omp's OTLP metrics reach `telemetry.jsonl` (Story 62). No test row changes; `telemetry.headline` already ignores metrics. `structure.md` aligned. `interfaces/` and Work orders unchanged.
 - **2026-12-02, Q#27, Option 1** (user answer on #27). `tests/acceptance.md` A19 now matches CLI-22: `main` returns 1; the last line of `err` is `bench: cannot write to stdout: Broken pipe`; every line of `err` starts `bench: `; `err` does not contain `Traceback`. The progress lines that `conventions.md` Output requires may precede the error line. `tests/acceptance/test_probe_run.py`: `test_a19_broken_stdout_returns_one_error_line` renamed `test_a19_broken_stdout_ends_err_with_broken_pipe_line` and asserts the amended row. `interfaces/` and Work orders unchanged.
+- **2026-12-03, Q#28, Option 2** (user answer on #28). `interfaces/bench/cli.py` `main`: the stdout write-failure rule holds whatever `out`'s buffering, including help and usage text the parser writes; `main` records the first `OSError` itself because `argparse` drops it. `tests/cli.md` CLI-30 (`-u`, closed pipe) and CLI-31 (`-u`, `/dev/full`). Work order 09 and #20 ranges updated.
+- **2026-12-03, Q#29, Option 2** (user answer on #29). `interfaces/bench/catalog.py`: existence is decided by `stat`; any other `OSError` raises `CatalogError` `<path>: cannot read: <reason>` (`load_probe` prefixes `probe <id>: `). `tests/catalog.md` CAT-33 (`probes/` mode 000) and CAT-34 (catalog dir mode 000); `tests/cli.md` CLI-32 (`sub`, one line, no traceback). Work orders 03, 09 and #14, #20 ranges updated.
+- **2026-12-03, Q#30, Option 1** (user answer on #30). `interfaces/bench/sandbox.py` `Sandbox.__enter__` creates `run_dir` first with `exist_ok=False`; an existing Run directory raises `SandboxError` `create <run_dir>: [Errno 17] File exists: ...` before any container. `tests/sandbox.md` SBX-31, SBX-32; `tests/cli.md` CLI-33. Work orders 04, 09 and #15, #20 ranges updated.
+- **2026-12-03, Q#31, Option 1** (user answer on #31). `interfaces/bench/sandbox.py` `seed_worktree`: `OSError` while copying raises `SandboxError` `copy <fixture_dir>: <error>`. `interfaces/bench/telemetry.py` `headline`: an `OSError` other than `FileNotFoundError` raises `BenchError` `<telemetry_file>: cannot read: <reason>`; `interfaces/bench/executor.py` `execute_run` propagates it without writing `run.json`. `tests/sandbox.md` SBX-30, `tests/telemetry.md` TEL-18. Work orders 04, 05 and #15, #16 ranges updated.
+- **2026-12-03, Q#32, Option 1** (user answer on #32). Text-only errata: `structure.md` Module boundaries match the shipped imports; `sequence.md` executor row imports `config.check_secrets`; `conventions.md` Output and `interfaces/bench/errors.py` say "one `bench: <message>` error line, after any progress lines"; a stderr write failure is out of scope for Slice 1 (`conventions.md` Output, `interfaces/bench/cli.py` `main`); story 71's cap and the partial stories are stated under Stories in this Slice. No row changes.
+- **2026-12-03, Q#33, Option 2** (user answer on #33). New rows pin behaviour proved only by probes: `tests/config.md` CFG-20 (`repo_root` without `pyproject.toml`; docstring states the message), `tests/report.md` REP-20 (`write_suite_report` failure; docstring states the message), new `tests/sheets.md` SHT-01 (verbatim files equal their Sheet blocks), new `tests/interfaces.md` INT-01 (`check_interfaces.py` exits 1 on drift); the two Docker-bound items are manual rows `tests/acceptance.md` M06 (smoke Probe `check.sh`) and M07 (OTLP metrics reach `telemetry.jsonl`). Unwritable `run_dir` is SBX-31 (Q#30). `structure.md`, `sequence.md` Seams, Work orders 01, 02, 07 and #12, #13, #18 aligned.

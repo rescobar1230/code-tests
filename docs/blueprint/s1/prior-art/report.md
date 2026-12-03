@@ -2,7 +2,7 @@
 
 Module `bench.report`. Test table `tests/report.md`. Every row stops at source 1 (standard library); the project pins no runtime dependency.
 
-`write_suite_report` is glue (`render_suite` plus one file write) and has no row.
+`write_suite_report` is glue (`render_suite` plus one file write, `OSError` mapped to `BenchError`); its failure path has row REP-20 (Amendment Q#33).
 
 Searches tried before settling on the standard library (draft time 2026-12-01):
 
