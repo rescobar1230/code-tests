@@ -107,7 +107,7 @@ def _stdout_error(exc: OSError) -> BenchError:
     return BenchError(f"cannot write to stdout: {_strerror(exc)}")
 
 
-def _report(err: TextIO, exc: BenchError) -> None:
+def _write_error_line(err: TextIO, exc: BenchError) -> None:
     """Write one ``bench: <message>`` line to ``err``."""
     err.write(f"bench: {exc}\n")
 
@@ -125,7 +125,7 @@ def _flush(out: TextIO, err: TextIO, code: int) -> int:
     try:
         out.flush()
     except OSError as exc:
-        _report(err, _stdout_error(exc))
+        _write_error_line(err, _stdout_error(exc))
         return 1
     return code
 
@@ -186,7 +186,7 @@ def main(
         result, report_path = _run_command(args, active_adapters, clock, environ, err)
         _write_stdout(out, render_suite(result) + f"report: {report_path}\n")
     except BenchError as exc:
-        _report(err, exc)
+        _write_error_line(err, exc)
         return _flush(out, err, 1)
     return _flush(out, err, 0)
 
