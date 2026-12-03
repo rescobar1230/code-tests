@@ -242,7 +242,9 @@ class Sandbox:
         ``ca/``, ``telemetry/`` and an empty ``egress_file``. An ``OSError``
         creating any of them raises ``SandboxError`` ``create <path>: <error>``
         (``<error>`` is ``str()`` of the ``OSError``), so a ``run_dir`` left by an
-        earlier Suite with the same id fails before any container starts.
+        earlier Suite with the same id fails before any container starts. That
+        failure touches no container or network: resources labelled with the
+        same ``run_id`` belong to that earlier Suite and keep running.
         Containers are named
         ``bench-<run_id>-collector`` and ``bench-<run_id>-proxy``. Host paths are
         bound with ``--mount type=bind``, so a missing host path fails the step.
@@ -259,8 +261,8 @@ class Sandbox:
         created are removed first.
         """
         # Adapted from https://github.com/SREGym/SREGym/blob/41ddeeaca5806912e3a8043b5487104e09b74d4d/sregym/service/docker_egress.py#L193-L256 (MIT), SREGym  # noqa: E501
+        self._create_layout()
         try:
-            self._create_layout()
             _checked(
                 "network create",
                 ["network", "create", "--internal", "--label", self._label, self._network_name],
