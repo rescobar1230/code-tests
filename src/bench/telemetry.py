@@ -10,6 +10,7 @@ import json
 import re
 from pathlib import Path
 
+from bench.errors import BenchError
 from bench.model import Headline
 
 EGRESS_LOG_FILE = "egress.jsonl"
@@ -33,7 +34,10 @@ def headline(telemetry_file: Path, wall_seconds: float) -> Headline:
 
     A missing or empty file yields zero counts. A line that is blank, not
     valid UTF-8, not valid JSON, or not a JSON object is skipped. Never raises
-    for file content.
+    for file content. Reading the file raising any ``OSError`` other than
+    ``FileNotFoundError`` raises ``BenchError``
+    ``<telemetry_file>: cannot read: <reason>``, where ``<reason>`` is the
+    error's ``strerror`` (for example ``Is a directory``).
     """
     tokens_total = 0
     egress_requests = 0
@@ -41,6 +45,8 @@ def headline(telemetry_file: Path, wall_seconds: float) -> Headline:
         raw = telemetry_file.read_bytes()
     except FileNotFoundError:
         raw = b""
+    except OSError as exc:
+        raise BenchError(f"{telemetry_file}: cannot read: {exc.strerror}") from exc
     for line in raw.splitlines():
         try:
             text = line.decode("utf-8")

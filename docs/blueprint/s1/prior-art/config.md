@@ -16,7 +16,7 @@ here = Path(__file__).resolve()
 next(p for p in here.parents if (p / "pyproject.toml").is_file())
 ```
 
-The project's own `ConfigError` covers the case where no ancestor holds `pyproject.toml`; no row tests it, because the installed package always sits under the repo.
+The project's own `ConfigError` covers the case where no ancestor holds `pyproject.toml`; row CFG-20 tests it by patching `bench.config.__file__` (Amendment Q#33).
 
 `check_secrets` call pattern: loop over `names` in order and raise `MissingSecretError(name)` at the first `not environ.get(name)`. Only the name goes into the error.
 

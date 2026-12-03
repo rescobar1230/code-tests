@@ -90,8 +90,15 @@ class Sandbox:
     def __enter__(self) -> Sandbox:
         """Create the directories, network, collector, and proxy; wait for the proxy CA.
 
-        Creates ``worktree/``, ``home/``, ``ca/``, ``telemetry/`` (with parents)
-        and an empty ``egress_file``. Containers are named
+        Creates ``run_dir``, which must not exist yet (``mkdir`` with
+        ``parents=True, exist_ok=False``), then ``worktree/``, ``home/``,
+        ``ca/``, ``telemetry/`` and an empty ``egress_file``. An ``OSError``
+        creating any of them raises ``SandboxError`` ``create <path>: <error>``
+        (``<error>`` is ``str()`` of the ``OSError``), so a ``run_dir`` left by an
+        earlier Suite with the same id fails before any container starts. That
+        failure touches no container or network: resources labelled with the
+        same ``run_id`` belong to that earlier Suite and keep running.
+        Containers are named
         ``bench-<run_id>-collector`` and ``bench-<run_id>-proxy``. Host paths are
         bound with ``--mount type=bind``, so a missing host path fails the step.
         The collector reads ``<assets_dir>/docker/collector/config.yaml`` at
@@ -103,7 +110,8 @@ class Sandbox:
         ``/out``. The CA file is ``<ca_dir>/mitmproxy-ca-cert.pem``.
 
         Raises ``SandboxError`` when any step fails or the CA file does not
-        appear within ``CA_WAIT_SECONDS``; whatever was created is removed first.
+        appear within ``CA_WAIT_SECONDS``; whatever containers and networks were
+        created are removed first.
         """
         raise NotImplementedError
 
@@ -135,7 +143,9 @@ class Sandbox:
 
         Symlinks are copied as links (target text unchanged, dangling ones too).
         Needs only that ``worktree`` exists; uses no Docker. Never modifies
-        ``fixture_dir``.
+        ``fixture_dir``. An ``OSError`` while copying (``shutil.Error`` included)
+        raises ``SandboxError`` ``copy <fixture_dir>: <error>``, where
+        ``<error>`` is ``str()`` of the ``OSError``.
         """
         raise NotImplementedError
 

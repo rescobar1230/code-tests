@@ -1,10 +1,11 @@
-"""Rows CLI-01 to CLI-29: scheduler and command line."""
+"""Rows CLI-01 to CLI-33: scheduler and command line."""
 
 from __future__ import annotations
 
 import errno
 import io
 import os
+import shutil
 import subprocess
 import sys
 from collections.abc import Callable, Mapping
@@ -728,3 +729,78 @@ def test_cli_29_main_keeps_exit_zero_for_failed_verdict(
         for line in out.getvalue().splitlines()
     )
     assert out.getvalue().endswith(f"report: {runs_dir / SID / 'report.md'}\n")
+
+
+def test_cli_30_main_handles_closed_pipe_unbuffered(tmp_path: Path, runs_dir: Path) -> None:
+    read_fd, write_fd = os.pipe()
+    os.close(read_fd)
+    try:
+        result = subprocess.run(
+            [sys.executable, "-u", "-m", "bench", "--help"],
+            stdout=write_fd,
+            stderr=subprocess.PIPE,
+            env=_sub_env(tmp_path, runs_dir),
+            check=False,
+            timeout=60,
+        )
+    finally:
+        os.close(write_fd)
+    assert result.returncode == 1
+    assert result.stderr == b"bench: cannot write to stdout: Broken pipe\n"
+
+
+def test_cli_31_main_handles_full_disk_unbuffered(tmp_path: Path, runs_dir: Path) -> None:
+    with open("/dev/full", "wb") as full:
+        result = subprocess.run(
+            [sys.executable, "-u", "-m", "bench", "--help"],
+            stdout=full,
+            stderr=subprocess.PIPE,
+            env=_sub_env(tmp_path, runs_dir),
+            check=False,
+            timeout=60,
+        )
+    assert result.returncode == 1
+    assert result.stderr == b"bench: cannot write to stdout: No space left on device\n"
+
+
+def test_cli_32_entry_reports_unreadable_catalog_in_one_line(
+    tmp_path: Path, runs_dir: Path
+) -> None:
+    if os.geteuid() == 0:
+        pytest.skip("root can list a 0o000 directory")
+    shutil.copytree(TEST_CATALOG, tmp_path / "cat")
+    probes = tmp_path / "cat" / "probes"
+    probes.chmod(0o000)
+    try:
+        result = subprocess.run(
+            [sys.executable, "-m", "bench", "run", "--probes"],
+            env=_sub_env(tmp_path, runs_dir) | {"BENCH_CATALOG_DIR": str(tmp_path / "cat")},
+            check=False,
+            capture_output=True,
+            timeout=60,
+        )
+    finally:
+        probes.chmod(0o755)
+    assert result.returncode == 1
+    assert result.stderr == f"bench: {probes}: cannot read: Permission denied\n".encode()
+
+
+@pytest.mark.docker
+def test_cli_33_main_refuses_existing_run_dir(runs_dir: Path, harness_image: None) -> None:
+    def now() -> datetime:
+        return FIXED_START
+
+    args = ["run", "--probe", "edit-ok", "--harness", "fake"]
+    out1, err1 = io.StringIO(), io.StringIO()
+    assert main(args, _env(runs_dir), out1, err1, {"fake": FakeAdapter("edit")}, now) == 0
+    run_dir = runs_dir / SID / "edit-ok-r1"
+    record = (run_dir / "run.json").read_bytes()
+    report = (runs_dir / SID / "report.md").read_bytes()
+    out2, err2 = io.StringIO(), io.StringIO()
+    assert main(args, _env(runs_dir), out2, err2, {"fake": FakeAdapter("fail")}, now) == 1
+    assert err2.getvalue() == (
+        f"bench: edit-ok-r1 started\nbench: create {run_dir}: [Errno 17] File exists: '{run_dir}'\n"
+    )
+    assert out2.getvalue() == ""
+    assert (run_dir / "run.json").read_bytes() == record
+    assert (runs_dir / SID / "report.md").read_bytes() == report

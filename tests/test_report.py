@@ -1,4 +1,4 @@
-"""Rows REP-01 to REP-19: run records and the Suite report."""
+"""Rows REP-01 to REP-20: run records and the Suite report."""
 
 from __future__ import annotations
 
@@ -267,3 +267,13 @@ def test_rep_19_write_suite_report_creates_parent_directories(tmp_path: Path) ->
     )
     assert path == tmp_path / "runs" / "20261201T180000Z" / "report.md"
     assert path.read_bytes() == REPORT_AB.encode("utf-8")
+
+
+def test_rep_20_write_suite_report_maps_os_error(tmp_path: Path) -> None:
+    (tmp_path / "f").write_text("x\n", encoding="utf-8")
+    with pytest.raises(BenchError) as excinfo:
+        write_suite_report(SuiteResult("20261201T180000Z", (REC_A,)), tmp_path / "f" / "s")
+    assert str(excinfo.value) == (
+        f"{tmp_path}/f/s/report.md: cannot write Suite report: "
+        f"[Errno 20] Not a directory: '{tmp_path}/f/s'"
+    )

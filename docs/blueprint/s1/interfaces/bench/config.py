@@ -9,7 +9,10 @@ from pathlib import Path
 def repo_root() -> Path:
     """Return the repository root: the nearest ancestor of this file holding ``pyproject.toml``.
 
-    The result is absolute (this file's path is resolved first).
+    The result is absolute (this file's path is resolved first). When no
+    ancestor holds ``pyproject.toml``, raises ``ConfigError``
+    ``no pyproject.toml above <path>``, where ``<path>`` is the resolved path
+    of this file.
     """
     raise NotImplementedError
 

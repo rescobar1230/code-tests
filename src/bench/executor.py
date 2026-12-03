@@ -46,7 +46,9 @@ def execute_run(
     A secret is missing when its name is unset or empty in ``environ``; the
     first missing name in ``required_secrets`` order is raised, and nothing is
     created under ``spec.run_dir``. A ``SandboxError`` propagates unchanged and
-    no ``run.json`` is written.
+    no ``run.json`` is written. A ``BenchError`` from ``telemetry.headline``
+    (the telemetry file cannot be read) propagates unchanged and no
+    ``run.json`` is written.
 
     Order: ``now()`` once for ``started_at``; inside one ``Sandbox`` over
     ``RunPaths.under(spec.run_dir)``: seed the worktree from

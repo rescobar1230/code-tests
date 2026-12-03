@@ -208,7 +208,10 @@ def write_suite_report(result: SuiteResult, suite_dir: Path) -> Path:
     """Write ``render_suite(result)`` to ``<suite_dir>/report.md`` and return the path.
 
     UTF-8; creates ``suite_dir`` and its parents when missing; replaces an
-    existing file.
+    existing file. An ``OSError`` creating the directory or writing the file
+    raises ``BenchError`` ``<path>: cannot write Suite report: <error>``,
+    where ``<path>`` is the report path and ``<error>`` is ``str()`` of the
+    ``OSError``.
     """
     path = suite_dir / SUITE_REPORT_FILE
     text = render_suite(result)

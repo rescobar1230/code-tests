@@ -50,6 +50,8 @@ Every file, what it holds, and its owner Unit. No file has two owners. Unit 01 c
 | `tests/test_executor.py` | Rows `EXE-*` (Docker) | 01 |
 | `tests/test_cli.py` | Rows `CLI-*` | 01 |
 | `tests/acceptance/test_probe_run.py` | Rows `A*` from `tests/acceptance.md` (Docker) | 01 |
+| `tests/test_sheets.py` | Rows `SHT-*` from `tests/sheets.md` | 01 |
+| `tests/test_interfaces.py` | Rows `INT-*` from `tests/interfaces.md` | 01 |
 
 `runs/` is output, ignored by git, and owned by no Unit.
 
@@ -59,9 +61,9 @@ Shared test helpers live only in `tests/conftest.py` and `tests/fakes/`. A helpe
 
 - `model` and `errors` are leaf modules; every other module may import them.
 - `config`, `catalog`, `telemetry`, `report`, `adapters` import only `model`, `errors`, and the standard library.
-- `sandbox` imports `model`, `errors`, `config`.
-- `executor` imports `model`, `errors`, `sandbox`, `telemetry`, `report`.
-- `scheduler` imports `model`, `errors`, `executor`, `report`.
+- `sandbox` imports `model`, `errors`.
+- `executor` imports `model`, `errors`, `config`, `sandbox`, `telemetry`, `report`.
+- `scheduler` imports `model`, `executor`.
 - `cli` imports everything above; it is the composition root.
 - Nothing imports `cli` or `scheduler` except `__main__` and tests.
 

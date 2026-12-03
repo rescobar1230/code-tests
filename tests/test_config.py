@@ -1,4 +1,4 @@
-"""Rows CFG-01 to CFG-19: host configuration and secret checking."""
+"""Rows CFG-01 to CFG-20: host configuration and secret checking."""
 
 from __future__ import annotations
 
@@ -7,8 +7,9 @@ from pathlib import Path
 
 import pytest
 
+import bench.config
 from bench.config import catalog_root, check_secrets, repo_root, runs_root
-from bench.errors import MissingSecretError
+from bench.errors import ConfigError, MissingSecretError
 
 
 def test_cfg_01_check_secrets_accepts_present_secret() -> None:
@@ -129,3 +130,15 @@ def test_cfg_18_catalog_root_defaults_to_repository_catalog() -> None:
 def test_cfg_19_catalog_root_falls_back_and_ignores_runs_variable() -> None:
     assert catalog_root({"BENCH_CATALOG_DIR": ""}) == repo_root() / "catalog"
     assert catalog_root({"BENCH_RUNS_DIR": "/tmp/other"}) == repo_root() / "catalog"  # noqa: S108
+
+
+def test_cfg_20_repo_root_raises_without_pyproject(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "pkg").mkdir()
+    fake = tmp_path / "pkg" / "config.py"
+    fake.write_text("", encoding="utf-8")
+    monkeypatch.setattr(bench.config, "__file__", str(fake))
+    with pytest.raises(ConfigError) as excinfo:
+        repo_root()
+    assert str(excinfo.value) == f"no pyproject.toml above {fake.resolve()}"
