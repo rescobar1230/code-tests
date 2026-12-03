@@ -1,12 +1,13 @@
 """Every exception the bench raises.
 
-The CLI catches ``BenchError``, prints one ``bench: <message>`` line to stderr,
-and exits 1. Unit 01 writes this file in full; it is frozen after Unit 01 lands.
+The CLI catches ``BenchError``, prints one ``bench: <message>`` error line to
+stderr, after any progress lines, and exits 1. Unit 01 writes this file in
+full; it is frozen after Unit 01 lands.
 """
 
 
 class BenchError(Exception):
-    """Base class for every error the CLI reports as one line."""
+    """Base class for every error the CLI reports as one error line."""
 
 
 class ConfigError(BenchError):

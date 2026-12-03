@@ -124,10 +124,10 @@ def _mount_argument(source: Path, target: str, *, read_only: bool) -> str:
     return f"{options},readonly" if read_only else options
 
 
-def _create_directory(path: Path) -> None:
+def _create_directory(path: Path, *, exist_ok: bool = True) -> None:
     """Create ``path`` and its parents, mapping ``OSError`` to ``SandboxError``."""
     try:
-        path.mkdir(parents=True, exist_ok=True)
+        path.mkdir(parents=True, exist_ok=exist_ok)
     except OSError as exc:
         raise SandboxError(f"create {path}: {exc}") from exc
 
@@ -237,8 +237,13 @@ class Sandbox:
     def __enter__(self) -> Sandbox:
         """Create the directories, network, collector, and proxy; wait for the proxy CA.
 
-        Creates ``worktree/``, ``home/``, ``ca/``, ``telemetry/`` (with parents)
-        and an empty ``egress_file``. Containers are named
+        Creates ``run_dir``, which must not exist yet (``mkdir`` with
+        ``parents=True, exist_ok=False``), then ``worktree/``, ``home/``,
+        ``ca/``, ``telemetry/`` and an empty ``egress_file``. An ``OSError``
+        creating any of them raises ``SandboxError`` ``create <path>: <error>``
+        (``<error>`` is ``str()`` of the ``OSError``), so a ``run_dir`` left by an
+        earlier Suite with the same id fails before any container starts.
+        Containers are named
         ``bench-<run_id>-collector`` and ``bench-<run_id>-proxy``. Host paths are
         bound with ``--mount type=bind``, so a missing host path fails the step.
         The collector reads ``<assets_dir>/docker/collector/config.yaml`` at
@@ -250,7 +255,8 @@ class Sandbox:
         ``/out``. The CA file is ``<ca_dir>/mitmproxy-ca-cert.pem``.
 
         Raises ``SandboxError`` when any step fails or the CA file does not
-        appear within ``CA_WAIT_SECONDS``; whatever was created is removed first.
+        appear within ``CA_WAIT_SECONDS``; whatever containers and networks were
+        created are removed first.
         """
         # Adapted from https://github.com/SREGym/SREGym/blob/41ddeeaca5806912e3a8043b5487104e09b74d4d/sregym/service/docker_egress.py#L193-L256 (MIT), SREGym  # noqa: E501
         try:
@@ -269,6 +275,7 @@ class Sandbox:
     def _create_layout(self) -> None:
         """Create the Run's directories and empty egress file, mapping ``OSError``."""
         paths = self._paths
+        _create_directory(paths.run_dir, exist_ok=False)
         for directory in (paths.worktree, paths.home, paths.ca_dir, paths.telemetry_dir):
             _create_directory(directory)
         try:
@@ -393,9 +400,14 @@ class Sandbox:
 
         Symlinks are copied as links (target text unchanged, dangling ones too).
         Needs only that ``worktree`` exists; uses no Docker. Never modifies
-        ``fixture_dir``.
+        ``fixture_dir``. An ``OSError`` while copying (``shutil.Error`` included)
+        raises ``SandboxError`` ``copy <fixture_dir>: <error>``, where
+        ``<error>`` is ``str()`` of the ``OSError``.
         """
-        shutil.copytree(fixture_dir, self._paths.worktree, symlinks=True, dirs_exist_ok=True)
+        try:
+            shutil.copytree(fixture_dir, self._paths.worktree, symlinks=True, dirs_exist_ok=True)
+        except OSError as exc:
+            raise SandboxError(f"copy {fixture_dir}: {exc}") from exc
 
     def run_harness(
         self,

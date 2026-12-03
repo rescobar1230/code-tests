@@ -112,20 +112,42 @@ def _write_error_line(err: TextIO, exc: BenchError) -> None:
     err.write(f"bench: {exc}\n")
 
 
-def _write_stdout(out: TextIO, text: str) -> None:
-    """Write ``text`` to ``out``, raising ``BenchError`` on ``OSError``."""
-    try:
-        out.write(text)
-    except OSError as exc:
-        raise _stdout_error(exc) from exc
+class _StdoutRecorder:
+    """Record the first ``OSError`` a write to ``out`` raises.
+
+    ``argparse`` catches and drops an ``OSError`` raised while it prints help,
+    so ``main`` records it here and reports it after parsing.
+    """
+
+    def __init__(self, stream: TextIO) -> None:
+        self._stream = stream
+        self.error: OSError | None = None
+
+    def write(self, text: str) -> int:
+        """Write ``text``, remembering the first ``OSError``."""
+        if self.error is not None:
+            return 0
+        try:
+            return self._stream.write(text)
+        except OSError as exc:
+            self.error = exc
+            return 0
+
+    def flush(self) -> None:
+        """Flush the stream, remembering the first ``OSError``."""
+        if self.error is not None:
+            return
+        try:
+            self._stream.flush()
+        except OSError as exc:
+            self.error = exc
 
 
-def _flush(out: TextIO, err: TextIO, code: int) -> int:
-    """Flush ``out``; an ``OSError`` becomes one stderr line and exit code 1."""
-    try:
-        out.flush()
-    except OSError as exc:
-        _write_error_line(err, _stdout_error(exc))
+def _finish(out: _StdoutRecorder, err: TextIO, code: int) -> int:
+    """Flush ``out``; report its first write failure as one stderr line."""
+    out.flush()
+    if out.error is not None:
+        _write_error_line(err, _stdout_error(out.error))
         return 1
     return code
 
@@ -169,26 +191,31 @@ def main(
 
     ``out`` is flushed before returning. An ``OSError`` writing or flushing
     ``out`` becomes ``BenchError`` ``cannot write to stdout: <strerror>`` and
-    exits 1, overriding any other exit code.
+    exits 1, overriding any other exit code. This holds whatever ``out``'s
+    buffering, including help and usage text the parser writes to ``out``
+    (``argparse`` drops an ``OSError`` raised while it prints, so ``main``
+    records the first one itself). A write failure on ``err`` is out of scope
+    for Slice 1: no exit code or output is fixed for it.
     """
     clock = _utc_now if now is None else now
     parser = _build_parser()
+    recorder = _StdoutRecorder(out)
     try:
-        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        with contextlib.redirect_stdout(recorder), contextlib.redirect_stderr(err):
             args = parser.parse_args(argv)
     except SystemExit as exc:
         code = exc.code if isinstance(exc.code, int) else 1
-        return _flush(out, err, code)
+        return _finish(recorder, err, code)
     try:
         active_adapters = (
             default_adapters(Path.home(), repo_root()) if adapters is None else adapters
         )
         result, report_path = _run_command(args, active_adapters, clock, environ, err)
-        _write_stdout(out, render_suite(result) + f"report: {report_path}\n")
+        recorder.write(render_suite(result) + f"report: {report_path}\n")
     except BenchError as exc:
         _write_error_line(err, exc)
-        return _flush(out, err, 1)
-    return _flush(out, err, 0)
+        return _finish(recorder, err, 1)
+    return _finish(recorder, err, 0)
 
 
 def _configure_stream(stream: TextIO) -> None:
