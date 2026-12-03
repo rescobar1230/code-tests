@@ -1,4 +1,4 @@
-"""Rows SBX-01 to SBX-32: the Docker sandbox lifecycle."""
+"""Rows SBX-01 to SBX-33: the Docker sandbox lifecycle."""
 
 from __future__ import annotations
 
@@ -715,3 +715,22 @@ def test_sbx_32_enter_refuses_existing_run_dir(tmp_path: Path) -> None:
     assert os.listdir(paths.run_dir) == []
     assert _ps("sbx-32") == ""
     assert _nets("sbx-32") == ""
+
+
+@pytest.mark.docker
+def test_sbx_33_refused_enter_keeps_running_sandbox(
+    tmp_path: Path,
+    harness_image: None,
+) -> None:
+    paths = RunPaths.under(tmp_path / "sbx-33")
+    with Sandbox("sbx-33", paths, repo_root()):
+        with pytest.raises(SandboxError) as excinfo, Sandbox("sbx-33", paths, repo_root()):
+            pass
+        assert str(excinfo.value) == (
+            f"create {paths.run_dir}: [Errno 17] File exists: '{paths.run_dir}'"
+        )
+        assert sorted(_ps("sbx-33").split()) == [
+            "bench-sbx-33-collector",
+            "bench-sbx-33-proxy",
+        ]
+        assert _nets("sbx-33") == "bench-sbx-33"

@@ -37,10 +37,13 @@ def load_probe(catalog_dir: Path, probe_id: str) -> ProbeSpec:
       component (``""``, ``"."``, ``".."``, or containing ``/`` or NUL); the
       path is rendered with ``str()``;
     - ``<path>: cannot read: <reason>``: ``stat`` of the Probe directory
-      (``<path>`` is ``<catalog_dir>/probes/<probe_id>``), ``fixture/``, or
-      ``check/`` raised an ``OSError`` other than ``FileNotFoundError`` or
-      ``NotADirectoryError`` (for example ``Permission denied`` when a parent
-      directory is not searchable); each is checked at its place in this list;
+      (``<path>`` is ``<catalog_dir>/probes/<probe_id>``) raised an
+      ``OSError`` other than ``FileNotFoundError`` or ``NotADirectoryError``
+      (for example ``Permission denied`` when a parent directory is not
+      searchable); the same message, with ``<path>`` being
+      ``<catalog_dir>/probes/<probe_id>/fixture`` or ``.../check``, replaces
+      the ``missing fixture/ directory`` and ``missing check/ directory``
+      checks below when their ``stat`` raises such an error;
     - ``missing probe.toml``: ``stat`` of ``probe.toml`` raised
       ``FileNotFoundError`` or ``NotADirectoryError``;
     - ``cannot read probe.toml: <reason>``: ``stat``, opening, or reading the

@@ -95,7 +95,9 @@ class Sandbox:
         ``ca/``, ``telemetry/`` and an empty ``egress_file``. An ``OSError``
         creating any of them raises ``SandboxError`` ``create <path>: <error>``
         (``<error>`` is ``str()`` of the ``OSError``), so a ``run_dir`` left by an
-        earlier Suite with the same id fails before any container starts.
+        earlier Suite with the same id fails before any container starts. That
+        failure touches no container or network: resources labelled with the
+        same ``run_id`` belong to that earlier Suite and keep running.
         Containers are named
         ``bench-<run_id>-collector`` and ``bench-<run_id>-proxy``. Host paths are
         bound with ``--mount type=bind``, so a missing host path fails the step.
