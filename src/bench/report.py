@@ -7,7 +7,7 @@ import enum
 import json
 from pathlib import Path
 
-from bench.errors import BenchError
+from bench.errors import ReportError
 from bench.model import Flag, Headline, RunRecord, SubjectKind, SuiteResult, Verdict
 
 RUN_RECORD_FILE = "run.json"
@@ -20,21 +20,21 @@ _HEADLINE_KEYS = frozenset(field.name for field in dataclasses.fields(Headline))
 def _as_str(value: object, field: str, path: Path) -> str:
     """Return ``value`` as a string, or raise naming ``field`` and ``path``."""
     if not isinstance(value, str):
-        raise BenchError(f"{path}: field {field} must be a string")
+        raise ReportError(f"{path}: field {field} must be a string")
     return value
 
 
 def _as_int(value: object, field: str, path: Path) -> int:
     """Return ``value`` as an integer, rejecting ``bool``."""
     if isinstance(value, bool) or not isinstance(value, int):
-        raise BenchError(f"{path}: field {field} must be an integer")
+        raise ReportError(f"{path}: field {field} must be an integer")
     return value
 
 
 def _as_float(value: object, field: str, path: Path) -> float:
     """Return ``value`` as a float, accepting integers and rejecting ``bool``."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise BenchError(f"{path}: field {field} must be a number")
+        raise ReportError(f"{path}: field {field} must be a number")
     return float(value)
 
 
@@ -63,23 +63,23 @@ def _as_enum[StrEnumT: enum.StrEnum](
     try:
         return enum_type(text)
     except ValueError as exc:
-        raise BenchError(f"{path}: field {field} has unknown value {text!r}") from exc
+        raise ReportError(f"{path}: field {field} has unknown value {text!r}") from exc
 
 
 def _as_flags(value: object, path: Path) -> tuple[Flag, ...]:
     """Return ``value`` as a tuple of ``Flag`` members."""
     if not isinstance(value, list):
-        raise BenchError(f"{path}: field flags must be an array")
+        raise ReportError(f"{path}: field flags must be an array")
     return tuple(_as_enum(item, "flags", path, Flag) for item in value)
 
 
 def _as_headline(value: object, path: Path) -> Headline:
     """Return ``value`` as a ``Headline``, or raise naming ``path`` or the field."""
     if not isinstance(value, dict):
-        raise BenchError(f"{path}: field headline must be an object")
+        raise ReportError(f"{path}: field headline must be an object")
     if set(value) != _HEADLINE_KEYS:
         keys = sorted(_HEADLINE_KEYS)
-        raise BenchError(f"{path}: field headline must have exactly the keys {keys}")
+        raise ReportError(f"{path}: field headline must have exactly the keys {keys}")
     return Headline(
         wall_seconds=_as_float(value["wall_seconds"], "wall_seconds", path),
         tokens_total=_as_int(value["tokens_total"], "tokens_total", path),
@@ -111,14 +111,14 @@ def write_record(record: RunRecord, run_dir: Path) -> Path:
         run_dir.mkdir(parents=True, exist_ok=True)
         path.write_text(text + "\n", encoding="utf-8")
     except OSError as exc:
-        raise BenchError(f"{path}: cannot write run record: {exc}") from exc
+        raise ReportError(f"{path}: cannot write run record: {exc}") from exc
     return path
 
 
 def read_record(path: Path) -> RunRecord:
     """Read a ``run.json`` written by ``write_record``; the round trip is lossless.
 
-    Raises ``BenchError`` whose message holds ``str(path)`` when the file is
+    Raises ``ReportError`` whose message holds ``str(path)`` when the file is
     missing or unreadable, is not UTF-8, is not JSON, or is not an object with
     exactly the keys ``write_record`` writes (``headline`` likewise). A field of
     the wrong type or an unknown enum value also raises, and the message names
@@ -128,19 +128,19 @@ def read_record(path: Path) -> RunRecord:
     try:
         text = path.read_bytes().decode("utf-8")
     except OSError as exc:
-        raise BenchError(f"{path}: cannot read run record: {exc}") from exc
+        raise ReportError(f"{path}: cannot read run record: {exc}") from exc
     except UnicodeDecodeError as exc:
-        raise BenchError(f"{path}: run record is not UTF-8") from exc
+        raise ReportError(f"{path}: run record is not UTF-8") from exc
     decoded: object
     try:
         decoded = json.loads(text)
     except json.JSONDecodeError as exc:
-        raise BenchError(f"{path}: run record is not JSON") from exc
+        raise ReportError(f"{path}: run record is not JSON") from exc
     if not isinstance(decoded, dict):
-        raise BenchError(f"{path}: run record must be a JSON object")
+        raise ReportError(f"{path}: run record must be a JSON object")
     if set(decoded) != _RUN_RECORD_KEYS:
         keys = sorted(_RUN_RECORD_KEYS)
-        raise BenchError(f"{path}: run record must have exactly the keys {keys}")
+        raise ReportError(f"{path}: run record must have exactly the keys {keys}")
     return RunRecord(
         suite_id=_as_str(decoded["suite_id"], "suite_id", path),
         run_id=_as_str(decoded["run_id"], "run_id", path),
@@ -209,7 +209,7 @@ def write_suite_report(result: SuiteResult, suite_dir: Path) -> Path:
 
     UTF-8; creates ``suite_dir`` and its parents when missing; replaces an
     existing file. An ``OSError`` creating the directory or writing the file
-    raises ``BenchError`` ``<path>: cannot write Suite report: <error>``,
+    raises ``ReportError`` ``<path>: cannot write Suite report: <error>``,
     where ``<path>`` is the report path and ``<error>`` is ``str()`` of the
     ``OSError``.
     """
@@ -219,5 +219,5 @@ def write_suite_report(result: SuiteResult, suite_dir: Path) -> Path:
         suite_dir.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
     except OSError as exc:
-        raise BenchError(f"{path}: cannot write Suite report: {exc}") from exc
+        raise ReportError(f"{path}: cannot write Suite report: {exc}") from exc
     return path

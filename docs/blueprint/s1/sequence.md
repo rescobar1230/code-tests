@@ -42,6 +42,7 @@ Every id range and class list lives here once. Drafters copy from this table.
 | cli | DraftReportCli | `bench/scheduler.py`, `bench/cli.py`, `bench/__main__.py` | `CLI-01`..`CLI-33` | 1, 4, 66 | `tests/fixtures/catalog/**` | none | `model.*`, `errors.BenchError` |
 | sheets | Lead (Amendment Q#33) | none | `SHT-01`..`SHT-03` | 36, 37, 62, 70 | the Sheets in `tests/` | none | none |
 | interfaces | Lead (Amendment Q#33) | none | `INT-01`..`INT-01` | none | `interfaces/**` | none | none |
+| errors | Lead (retro #35) | none | `MAP-01`..`MAP-03` | none | `tests/fixtures/catalog/**` | none | `errors.*`, `model.*`, `tests/fakes/fake_adapter.py` |
 | acceptance | Lead | none | `A01`..`A19`, `M01`..`M07` | all 12 | `tests/fixtures/catalog/**` | none | none |
 
 Shared test helpers (`tests/conftest.py`, `tests/fakes/fake_adapter.py`) are fixed by `interfaces/tests/` and `conventions.md`; every seam may use them. Module-private helpers follow `conventions.md`, Tests.

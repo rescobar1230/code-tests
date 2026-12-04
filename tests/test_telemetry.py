@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from bench.errors import BenchError
+from bench.errors import TelemetryError
 from bench.model import Headline
 from bench.telemetry import headline
 
@@ -162,6 +162,6 @@ def test_tel_17_headline_counts_across_repeated_content(tmp_path: Path) -> None:
 
 
 def test_tel_18_headline_reports_unreadable_file(tmp_path: Path) -> None:
-    with pytest.raises(BenchError) as excinfo:
+    with pytest.raises(TelemetryError) as excinfo:
         headline(tmp_path, 1.0)
     assert str(excinfo.value) == f"{tmp_path}: cannot read: Is a directory"

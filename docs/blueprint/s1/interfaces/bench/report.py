@@ -29,7 +29,7 @@ def write_record(record: RunRecord, run_dir: Path) -> Path:
 def read_record(path: Path) -> RunRecord:
     """Read a ``run.json`` written by ``write_record``; the round trip is lossless.
 
-    Raises ``BenchError`` whose message holds ``str(path)`` when the file is
+    Raises ``ReportError`` whose message holds ``str(path)`` when the file is
     missing or unreadable, is not UTF-8, is not JSON, or is not an object with
     exactly the keys ``write_record`` writes (``headline`` likewise). A field of
     the wrong type or an unknown enum value also raises, and the message names
@@ -67,7 +67,7 @@ def write_suite_report(result: SuiteResult, suite_dir: Path) -> Path:
 
     UTF-8; creates ``suite_dir`` and its parents when missing; replaces an
     existing file. An ``OSError`` creating the directory or writing the file
-    raises ``BenchError`` ``<path>: cannot write Suite report: <error>``,
+    raises ``ReportError`` ``<path>: cannot write Suite report: <error>``,
     where ``<path>`` is the report path and ``<error>`` is ``str()`` of the
     ``OSError``.
     """

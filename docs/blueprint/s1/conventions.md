@@ -18,6 +18,7 @@ Profile `python-cli` applies. The rules below restate it where a reviewer checks
 - Every exception class lives in `bench.errors`. Raise the most specific one.
 - `bench.cli.main` catches `BenchError`, writes `bench: <message>` plus newline to `err`, and returns 1. No other module catches `BenchError`.
 - An error message names the failing thing (Probe id, path, variable name, Docker command verb) and never contains a secret value.
+- No `OSError` leaves a public `bench.*` function. Each one is mapped, where it is raised, to the most specific `BenchError` subclass (`CatalogError`, `SandboxError`, `TelemetryError`, `ReportError`), and the message names the path, or the Docker verb when `docker` itself fails. A missing file that a docstring defines as a normal outcome (no telemetry file, no `probes/` directory) is not an error. In `bench.cli`, the stdout failure modes are mapped too: a failing buffered write, a failing unbuffered write, and the interpreter's shutdown flush; each yields one `bench: <message>` line on stderr and exit 1, never a traceback. A failing write to stderr stays out of scope (#32). `tests/test_error_mapping.py` (`tests/errors.md`, rows `MAP-*`) checks the rule: it makes each mapped call raise `PermissionError` and expects the subclass.
 - `subprocess` failures inside `bench.sandbox` become `SandboxError` whose message holds the docker verb and the first non-empty stderr line (Docker's own error; later lines are usage hints).
 - The Check container runs with `--network none`.
 
@@ -27,7 +28,7 @@ Profile `python-cli` applies. The rules below restate it where a reviewer checks
 - Every `subprocess.run` passes `check=False`, `capture_output=True`, `text=True`, `encoding="utf-8"`, `errors="replace"`, and an explicit `timeout`. This holds for `src/` and every test except the `sub` rows of `tests/cli.md`.
 - The `sub` rows of `tests/cli.md` compare bytes and are exempt from the rule above: they call `subprocess.run` as that Sheet's Literals fix it (`check=False` and an explicit `timeout`, no `text`, `encoding`, or `errors`).
 - A secret is passed to `docker run` as `-e NAME` with the value only in the child process environment (`env=`), never in `argv`.
-- Every resource a Run creates carries the label `bench.run=<run_id>`.
+- Every resource a Run creates carries the label `bench.run=<suite_id>/<run_id>` and is named `bench-<suite_id>-<run_id>` (network) or `bench-<suite_id>-<run_id>-<role>` (container; role `collector`, `proxy`, `harness`, or `check`).
 - Harness, Check, and collector containers run as the host uid and gid (`--user <os.getuid()>:<os.getgid()>`). The proxy container runs with its image's default user: its entrypoint switches to the owner of the mounted CA directory, which the sandbox creates as the host user.
 
 ## Configuration and environment

@@ -29,7 +29,7 @@ def execute_run(
     A secret is missing when its name is unset or empty in ``environ``; the
     first missing name in ``required_secrets`` order is raised, and nothing is
     created under ``spec.run_dir``. A ``SandboxError`` propagates unchanged and
-    no ``run.json`` is written. A ``BenchError`` from ``telemetry.headline``
+    no ``run.json`` is written. A ``TelemetryError`` from ``telemetry.headline``
     (the telemetry file cannot be read) propagates unchanged and no
     ``run.json`` is written.
 
@@ -48,7 +48,10 @@ def execute_run(
     and ``HARNESS_STDERR_FILE`` hold the Harness container's captured stdout and
     stderr verbatim; ``CHECK_LOG_FILE`` holds the Check's stdout followed by its
     stderr, verbatim (nothing is added: a silent Check yields an empty file);
-    ``run.json`` via ``report.write_record``.
+    ``run.json`` via ``report.write_record``. An ``OSError`` writing a
+    captured-output file raises ``ReportError``
+    ``<path>: cannot write captured output: <error>``, where ``<error>`` is
+    ``str()`` of the ``OSError``, and no ``run.json`` is written.
 
     Record fields: ``subject_id`` is the Probe id; ``kind`` is ``probe``;
     ``harness`` is ``adapter.name``; ``fault`` is ``None``;
