@@ -130,8 +130,9 @@ convention = "pep257"
 [tool.mypy]
 strict = true
 disallow_any_explicit = true
-mypy_path = "src"
-packages = ["bench"]
+mypy_path = ["src", "tests"]
+files = ["src", "tests", "scripts"]
+explicit_package_bases = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -155,7 +156,7 @@ jobs:
         with:
           python-version-file: .python-version
       - run: python -m venv .venv && .venv/bin/pip install -e '.[dev]'
-      - run: .venv/bin/mypy --strict src tests scripts
+      - run: .venv/bin/mypy
       - run: .venv/bin/ruff check . && .venv/bin/ruff format --check .
       - run: .venv/bin/python scripts/check_interfaces.py
       - run: .venv/bin/pytest -q
