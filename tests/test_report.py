@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from bench.errors import BenchError
+from bench.errors import ReportError
 from bench.model import Flag, Headline, RunRecord, SubjectKind, SuiteResult, Verdict
 from bench.report import read_record, render_suite, write_record, write_suite_report
 
@@ -184,7 +184,7 @@ def test_rep_07_read_record_accepts_integer_wall_seconds(tmp_path: Path) -> None
 
 def test_rep_08_read_record_reports_missing_file(tmp_path: Path) -> None:
     path = tmp_path / "missing" / "run.json"
-    with pytest.raises(BenchError) as excinfo:
+    with pytest.raises(ReportError) as excinfo:
         read_record(path)
     assert str(path) in str(excinfo.value)
 
@@ -192,7 +192,7 @@ def test_rep_08_read_record_reports_missing_file(tmp_path: Path) -> None:
 def test_rep_09_read_record_reports_invalid_utf8(tmp_path: Path) -> None:
     path = tmp_path / "run.json"
     path.write_bytes(BAD_BYTES)
-    with pytest.raises(BenchError) as excinfo:
+    with pytest.raises(ReportError) as excinfo:
         read_record(path)
     assert str(path) in str(excinfo.value)
 
@@ -200,7 +200,7 @@ def test_rep_09_read_record_reports_invalid_utf8(tmp_path: Path) -> None:
 def test_rep_10_read_record_reports_invalid_json(tmp_path: Path) -> None:
     path = tmp_path / "run.json"
     path.write_text(BAD_SYNTAX, encoding="utf-8")
-    with pytest.raises(BenchError) as excinfo:
+    with pytest.raises(ReportError) as excinfo:
         read_record(path)
     assert str(path) in str(excinfo.value)
 
@@ -208,7 +208,7 @@ def test_rep_10_read_record_reports_invalid_json(tmp_path: Path) -> None:
 def test_rep_11_read_record_reports_non_object(tmp_path: Path) -> None:
     path = tmp_path / "run.json"
     path.write_text(BAD_ARRAY, encoding="utf-8")
-    with pytest.raises(BenchError) as excinfo:
+    with pytest.raises(ReportError) as excinfo:
         read_record(path)
     assert str(path) in str(excinfo.value)
 
@@ -217,7 +217,7 @@ def test_rep_12_read_record_requires_exact_keys(tmp_path: Path) -> None:
     path = tmp_path / "run.json"
     for content in (BAD_MISSING, BAD_EXTRA):
         path.write_text(content, encoding="utf-8")
-        with pytest.raises(BenchError) as excinfo:
+        with pytest.raises(ReportError) as excinfo:
             read_record(path)
         assert str(path) in str(excinfo.value)
 
@@ -225,7 +225,7 @@ def test_rep_12_read_record_requires_exact_keys(tmp_path: Path) -> None:
 def test_rep_13_read_record_rejects_unknown_enum(tmp_path: Path) -> None:
     path = tmp_path / "run.json"
     path.write_text(BAD_ENUM, encoding="utf-8")
-    with pytest.raises(BenchError) as excinfo:
+    with pytest.raises(ReportError) as excinfo:
         read_record(path)
     assert "verdict" in str(excinfo.value)
 
@@ -233,7 +233,7 @@ def test_rep_13_read_record_rejects_unknown_enum(tmp_path: Path) -> None:
 def test_rep_14_read_record_rejects_bool_for_int(tmp_path: Path) -> None:
     path = tmp_path / "run.json"
     path.write_text(BAD_BOOL, encoding="utf-8")
-    with pytest.raises(BenchError) as excinfo:
+    with pytest.raises(ReportError) as excinfo:
         read_record(path)
     assert "harness_exit_code" in str(excinfo.value)
 
@@ -241,7 +241,7 @@ def test_rep_14_read_record_rejects_bool_for_int(tmp_path: Path) -> None:
 def test_rep_15_read_record_rejects_wrong_headline_type(tmp_path: Path) -> None:
     path = tmp_path / "run.json"
     path.write_text(BAD_HEADLINE, encoding="utf-8")
-    with pytest.raises(BenchError) as excinfo:
+    with pytest.raises(ReportError) as excinfo:
         read_record(path)
     assert "tokens_total" in str(excinfo.value)
 
@@ -271,7 +271,7 @@ def test_rep_19_write_suite_report_creates_parent_directories(tmp_path: Path) ->
 
 def test_rep_20_write_suite_report_maps_os_error(tmp_path: Path) -> None:
     (tmp_path / "f").write_text("x\n", encoding="utf-8")
-    with pytest.raises(BenchError) as excinfo:
+    with pytest.raises(ReportError) as excinfo:
         write_suite_report(SuiteResult("20261201T180000Z", (REC_A,)), tmp_path / "f" / "s")
     assert str(excinfo.value) == (
         f"{tmp_path}/f/s/report.md: cannot write Suite report: "

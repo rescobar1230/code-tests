@@ -8,7 +8,7 @@ from pathlib import Path
 
 from bench import report, telemetry
 from bench.config import check_secrets
-from bench.errors import BenchError
+from bench.errors import ReportError
 from bench.model import Adapter, Flag, RunRecord, RunSpec, SubjectKind, Verdict
 from bench.sandbox import RunPaths, Sandbox
 
@@ -18,11 +18,11 @@ CHECK_LOG_FILE = "check.log"
 
 
 def _write_output(path: Path, text: str) -> None:
-    """Write captured output verbatim, mapping ``OSError`` to ``BenchError``."""
+    """Write captured output verbatim, mapping ``OSError`` to ``ReportError``."""
     try:
         path.write_text(text, encoding="utf-8")
     except OSError as exc:
-        raise BenchError(f"{path}: cannot write captured output: {exc}") from exc
+        raise ReportError(f"{path}: cannot write captured output: {exc}") from exc
 
 
 def _timestamp(value: datetime) -> str:
@@ -46,7 +46,7 @@ def execute_run(
     A secret is missing when its name is unset or empty in ``environ``; the
     first missing name in ``required_secrets`` order is raised, and nothing is
     created under ``spec.run_dir``. A ``SandboxError`` propagates unchanged and
-    no ``run.json`` is written. A ``BenchError`` from ``telemetry.headline``
+    no ``run.json`` is written. A ``TelemetryError`` from ``telemetry.headline``
     (the telemetry file cannot be read) propagates unchanged and no
     ``run.json`` is written.
 
@@ -65,7 +65,10 @@ def execute_run(
     and ``HARNESS_STDERR_FILE`` hold the Harness container's captured stdout and
     stderr verbatim; ``CHECK_LOG_FILE`` holds the Check's stdout followed by its
     stderr, verbatim (nothing is added: a silent Check yields an empty file);
-    ``run.json`` via ``report.write_record``.
+    ``run.json`` via ``report.write_record``. An ``OSError`` writing a
+    captured-output file raises ``ReportError``
+    ``<path>: cannot write captured output: <error>``, where ``<error>`` is
+    ``str()`` of the ``OSError``, and no ``run.json`` is written.
 
     Record fields: ``subject_id`` is the Probe id; ``kind`` is ``probe``;
     ``harness`` is ``adapter.name``; ``fault`` is ``None``;
@@ -80,7 +83,7 @@ def execute_run(
     check_secrets(adapter.required_secrets, environ)
     paths = RunPaths.under(spec.run_dir)
     started_at = now()
-    with Sandbox(spec.run_id, paths, assets_dir) as sandbox:
+    with Sandbox(spec.suite_id, spec.run_id, paths, assets_dir) as sandbox:
         sandbox.seed_worktree(spec.probe.fixture_dir)
         harness = sandbox.run_harness(
             adapter.invocation(spec.probe.prompt, sandbox.context()),

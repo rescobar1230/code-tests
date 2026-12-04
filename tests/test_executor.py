@@ -26,6 +26,7 @@ FIXTURES = Path(__file__).parent / "fixtures"
 TEST_CATALOG = FIXTURES / "catalog"
 ENV = {key: value for key, value in os.environ.items() if key != "BENCH_WITNESS"}
 FIXED_START = datetime(2026, 12, 1, 18, 0, tzinfo=UTC)
+SUITE = "20261201T180000Z"
 
 
 def _edit_ok() -> ProbeSpec:
@@ -38,7 +39,7 @@ def _slow() -> ProbeSpec:
 
 def _spec(probe: ProbeSpec, run_id: str, tmp_path: Path) -> RunSpec:
     return RunSpec(
-        suite_id="20261201T180000Z",
+        suite_id=SUITE,
         run_id=run_id,
         probe=probe,
         run_dir=tmp_path / run_id,
@@ -69,7 +70,15 @@ def _rec(tmp_path: Path, run_id: str) -> dict[str, object]:
 
 def _ps(run_id: str) -> str:
     result = subprocess.run(
-        ["docker", "ps", "-a", "--filter", f"label=bench.run={run_id}", "--format", "{{.Names}}"],
+        [
+            "docker",
+            "ps",
+            "-a",
+            "--filter",
+            f"label=bench.run={SUITE}/{run_id}",
+            "--format",
+            "{{.Names}}",
+        ],
         check=False,
         capture_output=True,
         text=True,
@@ -88,7 +97,7 @@ def _nets(run_id: str) -> str:
             "network",
             "ls",
             "--filter",
-            f"label=bench.run={run_id}",
+            f"label=bench.run={SUITE}/{run_id}",
             "--format",
             "{{.Name}}",
         ],
@@ -229,7 +238,7 @@ def test_exe_05_run_leaves_no_container_or_network(
     _run(_spec(_edit_ok(), "exe-05", tmp_path), FakeAdapter("edit"), tmp_path, now=clock)
     assert _ps("exe-05") == ""
     assert _nets("exe-05") == ""
-    assert _docker("network", "ls", "--filter", "name=bench-exe-05", "-q") == ""
+    assert _docker("network", "ls", "--filter", f"name=bench-{SUITE}-exe-05", "-q") == ""
 
 
 @pytest.mark.docker

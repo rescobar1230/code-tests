@@ -1,8 +1,8 @@
 """Docker lifecycle for one Run.
 
-Per Run the sandbox creates, all labelled ``bench.run=<run_id>``:
+Per Run the sandbox creates, all labelled ``bench.run=<suite_id>/<run_id>``:
 
-- an internal network ``bench-<run_id>`` (no route to the internet);
+- an internal network ``bench-<suite_id>-<run_id>`` (no route to the internet);
 - the collector container (alias ``collector``), OTLP/HTTP on 4318, tailing
   ``<run_dir>/telemetry/egress.jsonl`` and writing
   ``<run_dir>/telemetry/telemetry.jsonl``;
@@ -42,6 +42,7 @@ OTLP_ENDPOINT = "http://collector:4318"
 NO_PROXY = ("127.0.0.1", "localhost", "collector")
 CHECK_CAP_SECONDS = 120
 CA_WAIT_SECONDS = 30
+COLLECTOR_WAIT_SECONDS = 30
 
 
 @dataclass(frozen=True, slots=True)
@@ -83,12 +84,12 @@ def ensure_harness_image(assets_dir: Path) -> None:
 class Sandbox:
     """Context manager owning one Run's containers and network."""
 
-    def __init__(self, run_id: str, paths: RunPaths, assets_dir: Path) -> None:
-        """Bind to a Run; nothing starts until ``__enter__``."""
+    def __init__(self, suite_id: str, run_id: str, paths: RunPaths, assets_dir: Path) -> None:
+        """Bind to one Run of one Suite; nothing starts until ``__enter__``."""
         raise NotImplementedError
 
     def __enter__(self) -> Sandbox:
-        """Create the directories, network, collector, and proxy; wait for the proxy CA.
+        """Create the directories, network, collector, and proxy; wait for both to be ready.
 
         Creates ``run_dir``, which must not exist yet (``mkdir`` with
         ``parents=True, exist_ok=False``), then ``worktree/``, ``home/``,
@@ -97,21 +98,24 @@ class Sandbox:
         (``<error>`` is ``str()`` of the ``OSError``), so a ``run_dir`` left by an
         earlier Suite with the same id fails before any container starts. That
         failure touches no container or network: resources labelled with the
-        same ``run_id`` belong to that earlier Suite and keep running.
-        Containers are named
-        ``bench-<run_id>-collector`` and ``bench-<run_id>-proxy``. Host paths are
+        same ``<suite_id>/<run_id>`` belong to that earlier Suite and keep running.
+        Containers are named ``bench-<suite_id>-<run_id>-collector`` and
+        ``bench-<suite_id>-<run_id>-proxy``. Host paths are
         bound with ``--mount type=bind``, so a missing host path fails the step.
         The collector reads ``<assets_dir>/docker/collector/config.yaml`` at
         ``/etc/otelcol-contrib/config.yaml`` (read-only) and binds
-        ``telemetry_dir`` at ``/out``. The proxy runs
+        ``telemetry_dir`` at ``/out``. After starting it, ``docker logs`` on the
+        collector is polled until its output holds ``Everything is ready``,
+        before the proxy is created. The proxy runs
         ``mitmdump --listen-port 8080 -s /addon.py`` with
         ``<assets_dir>/docker/proxy/addon.py`` at ``/addon.py`` (read-only),
         ``ca_dir`` at ``/home/mitmproxy/.mitmproxy``, and ``telemetry_dir`` at
         ``/out``. The CA file is ``<ca_dir>/mitmproxy-ca-cert.pem``.
 
-        Raises ``SandboxError`` when any step fails or the CA file does not
-        appear within ``CA_WAIT_SECONDS``; whatever containers and networks were
-        created are removed first.
+        Raises ``SandboxError`` when any step fails, the collector is not ready
+        within ``COLLECTOR_WAIT_SECONDS`` (the message names the collector
+        container), or the CA file does not appear within ``CA_WAIT_SECONDS``;
+        whatever containers and networks were created are removed first.
         """
         raise NotImplementedError
 
@@ -124,7 +128,7 @@ class Sandbox:
         """Stop the proxy, then the collector, then remove everything.
 
         The collector stops last so the telemetry file is flushed. Removes every
-        container and network labelled ``bench.run=<run_id>``. Returns ``None``,
+        container and network labelled ``bench.run=<suite_id>/<run_id>``. Returns ``None``,
         so an exception raised inside the ``with`` block propagates.
 
         Never raises; never removes ``run_dir``.
@@ -157,7 +161,7 @@ class Sandbox:
     ) -> ExecResult:
         """Run the Harness container to completion or until ``cap_seconds`` elapse.
 
-        The container ``bench-<run_id>-harness`` runs ``HARNESS_IMAGE`` as the
+        The container ``bench-<suite_id>-<run_id>-harness`` runs ``HARNESS_IMAGE`` as the
         host uid and gid with ``HOME`` set to ``HOME``, the
         worktree at ``WORKDIR`` (read-write, also the working directory), the
         Run's ``home`` at ``HOME``, the CA certificate at ``CA_CERT_PATH``
@@ -177,7 +181,7 @@ class Sandbox:
     def run_check(self, probe: ProbeSpec) -> ExecResult:
         """Run the Probe's Check in a fresh container with no network.
 
-        The container ``bench-<run_id>-check`` runs ``HARNESS_IMAGE`` with
+        The container ``bench-<suite_id>-<run_id>-check`` runs ``HARNESS_IMAGE`` with
         ``--network none``, as the host uid and gid, with ``HOME`` set to ``HOME``.
         The worktree is mounted read-only at ``WORKDIR`` and ``probe.check_dir``
         read-only at ``/check`` (the working directory); the command is

@@ -35,3 +35,14 @@ class SandboxError(BenchError):
 
 class AdapterError(BenchError):
     """A Harness Adapter cannot build an invocation on this host."""
+
+
+class TelemetryError(BenchError):
+    """A Run's telemetry file cannot be read."""
+
+
+class ReportError(BenchError):
+    """A Run's files, a run record, or the Suite report cannot be read or written.
+
+    Also raised when a run record is malformed.
+    """

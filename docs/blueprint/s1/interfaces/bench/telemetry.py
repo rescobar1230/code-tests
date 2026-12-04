@@ -32,7 +32,7 @@ def headline(telemetry_file: Path, wall_seconds: float) -> Headline:
     A missing or empty file yields zero counts. A line that is blank, not
     valid UTF-8, not valid JSON, or not a JSON object is skipped. Never raises
     for file content. Reading the file raising any ``OSError`` other than
-    ``FileNotFoundError`` raises ``BenchError``
+    ``FileNotFoundError`` raises ``TelemetryError``
     ``<telemetry_file>: cannot read: <reason>``, where ``<reason>`` is the
     error's ``strerror`` (for example ``Is a directory``).
     """

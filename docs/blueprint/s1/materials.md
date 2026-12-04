@@ -41,7 +41,7 @@ Host paths are resolved at Run start by the omp Adapter. A missing path raises `
 | Purpose | Command |
 |---|---|
 | install | `"python$(cat .python-version)" -m venv .venv && .venv/bin/pip install -e '.[dev]'` |
-| typecheck | `.venv/bin/mypy --strict src tests scripts` |
+| typecheck | `.venv/bin/mypy` (paths and strictness come from `[tool.mypy]` in `pyproject.toml`) |
 | lint | `.venv/bin/ruff check . && .venv/bin/ruff format --check .` |
 | interfaces | `.venv/bin/python scripts/check_interfaces.py` |
 | test (all) | `BENCH_DOCKER_TESTS=1 .venv/bin/pytest -q` |
