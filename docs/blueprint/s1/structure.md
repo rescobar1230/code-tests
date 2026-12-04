@@ -50,7 +50,8 @@ Every file, what it holds, and its owner Unit. No file has two owners. Unit 01 c
 | `tests/test_executor.py` | Rows `EXE-*` (Docker) | 01 |
 | `tests/test_cli.py` | Rows `CLI-*` | 01 |
 | `tests/acceptance/test_probe_run.py` | Rows `A*` from `tests/acceptance.md` (Docker) | 01 |
-| `tests/test_sheets.py` | Rows `SHT-*` from `tests/sheets.md` | 01 |
+| `tests/test_sheets.py` | Row `SHT-01` from `tests/sheets.md` | 01 |
+| `tests/test_import_dag.py` | Rows `SHT-02`, `SHT-03` from `tests/sheets.md` | 01 |
 | `tests/test_interfaces.py` | Rows `INT-*` from `tests/interfaces.md` | 01 |
 
 `runs/` is output, ignored by git, and owned by no Unit.
@@ -59,13 +60,26 @@ Shared test helpers live only in `tests/conftest.py` and `tests/fakes/`. A helpe
 
 ## Module boundaries
 
-- `model` and `errors` are leaf modules; every other module may import them.
-- `config`, `catalog`, `telemetry`, `report`, `adapters` import only `model`, `errors`, and the standard library.
-- `sandbox` imports `model`, `errors`.
-- `executor` imports `model`, `errors`, `config`, `sandbox`, `telemetry`, `report`.
-- `scheduler` imports `model`, `executor`.
-- `cli` imports everything above; it is the composition root.
-- Nothing imports `cli` or `scheduler` except `__main__` and tests.
+Every `bench.*` → `bench.*` import edge in `src/bench/**` is listed below, one row per module; anything else is forbidden. `tests/test_import_dag.py` (`tests/sheets.md` SHT-02, SHT-03) parses this table and fails on any extra or missing edge and on any import cycle. An edge counts wherever the import statement sits (module top level, function body, `if TYPE_CHECKING:` block). `from bench import x` is an edge to `bench.x` when `x` is a module, else to `bench`. Standard-library imports are not listed.
+
+`model` and `errors` are leaf modules. `cli` is the composition root; only `__main__` imports it, and only `cli` imports `scheduler`.
+
+| Module | Imports |
+|---|---|
+| `bench` | none |
+| `bench.model` | none |
+| `bench.errors` | none |
+| `bench.config` | `bench.errors` |
+| `bench.catalog` | `bench.errors`, `bench.model` |
+| `bench.telemetry` | `bench.errors`, `bench.model` |
+| `bench.report` | `bench.errors`, `bench.model` |
+| `bench.sandbox` | `bench.errors`, `bench.model` |
+| `bench.adapters.omp` | `bench.errors`, `bench.model` |
+| `bench.adapters` | `bench.adapters.omp`, `bench.model` |
+| `bench.executor` | `bench.config`, `bench.errors`, `bench.model`, `bench.report`, `bench.sandbox`, `bench.telemetry` |
+| `bench.scheduler` | `bench.executor`, `bench.model` |
+| `bench.cli` | `bench.adapters`, `bench.catalog`, `bench.config`, `bench.errors`, `bench.model`, `bench.report`, `bench.scheduler` |
+| `bench.__main__` | `bench.cli` |
 
 ## Root config files
 
