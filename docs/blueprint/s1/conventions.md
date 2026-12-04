@@ -18,6 +18,7 @@ Profile `python-cli` applies. The rules below restate it where a reviewer checks
 - Every exception class lives in `bench.errors`. Raise the most specific one.
 - `bench.cli.main` catches `BenchError`, writes `bench: <message>` plus newline to `err`, and returns 1. No other module catches `BenchError`.
 - An error message names the failing thing (Probe id, path, variable name, Docker command verb) and never contains a secret value.
+- No `OSError` leaves a public `bench.*` function. Each one is mapped, where it is raised, to the most specific `BenchError` subclass (`CatalogError`, `SandboxError`, `TelemetryError`, `ReportError`), and the message names the path, or the Docker verb when `docker` itself fails. A missing file that a docstring defines as a normal outcome (no telemetry file, no `probes/` directory) is not an error. In `bench.cli`, the stdout failure modes are mapped too: a failing buffered write, a failing unbuffered write, and the interpreter's shutdown flush; each yields one `bench: <message>` line on stderr and exit 1, never a traceback. A failing write to stderr stays out of scope (#32). `tests/test_error_mapping.py` (`tests/errors.md`, rows `MAP-*`) checks the rule: it makes each mapped call raise `PermissionError` and expects the subclass.
 - `subprocess` failures inside `bench.sandbox` become `SandboxError` whose message holds the docker verb and the first non-empty stderr line (Docker's own error; later lines are usage hints).
 - The Check container runs with `--network none`.
 

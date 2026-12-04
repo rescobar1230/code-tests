@@ -1,0 +1,22 @@
+# Test table: error mapping (`MAP-01`..`MAP-03`)
+
+Rule: `conventions.md`, Errors ("No `OSError` leaves a public `bench.*` function"). Tests: `tests/test_error_mapping.py`. Every row is offline and needs no Docker. Each row is parametrized over one table. Each table entry covers one `except OSError` in `src/bench/`, so removing any one mapping turns at least one entry red.
+
+## Literals
+
+- `<tmp>` is pytest's `tmp_path`. `TEST_CATALOG`, `clock`, `FakeAdapter` come from `tests/conftest.py` and `tests/fakes/`. `SID` = `"20261201T180000Z"`; `REC` is `tests/report.md`'s `REC_A`.
+- `FAIL(fault, name)`: `monkeypatch` replaces one callable so that it raises `PermissionError(errno.EACCES, "Permission denied", <path>)` when the path's final component equals `name`, and otherwise calls the original. `fault` is one of:
+  - `open`: `io.open` and `builtins.open` (`Path.read_bytes`, `Path.write_text`, and `shutil` copies use them);
+  - `stat`, `iterdir`, `mkdir`, `write_text`: the `pathlib.Path` method;
+  - `copytree`: `shutil.copytree`;
+  - `docker`: `subprocess.run`. A `docker <name> ...` call raises (path `"docker"`); every other call returns exit 0 with empty output, so no container starts.
+- `OFFLINE_SANDBOX`: a stand-in for `bench.executor.Sandbox`. Entering it creates `worktree/` and `telemetry/` under the Run directory; every other method does nothing; `run_harness` and `run_check` return exit 0 with empty output.
+- `BROKEN_OUT`, `FULL_OUT`: as in `tests/cli.md`.
+
+## Rows
+
+| Id | Function | Input (literal) | Expected (literal) | Source |
+|---|---|---|---|---|
+| MAP-01 | every public entry point that touches the filesystem or `docker` | `OFFLINE_SANDBOX` installed. One entry per (call, `FAIL`): `catalog.list_probes(TEST_CATALOG)` with `stat probes`, `iterdir probes`, `stat edit-ok`; `catalog.load_probe(TEST_CATALOG, "edit-ok")` with `stat edit-ok`, `stat probe.toml`, `open probe.toml`, `stat fixture`, `stat check`; `Sandbox(...).seed_worktree(<edit-ok fixture>)` (worktree exists) with `copytree fixture`, `open README.md`; `Sandbox(...).__enter__()` with `mkdir worktree`, `write_text egress.jsonl`, `docker network`; `sandbox.ensure_harness_image(<tmp>)` with `docker image`; `Sandbox(...).run_harness(FakeAdapter("edit").invocation("p", <context>), 1, {})` with `docker wait`; `telemetry.headline(<tmp>/telemetry.jsonl, 1.0)` with `open telemetry.jsonl`; `report.read_record(<tmp>/run.json)` with `open run.json`; `report.write_record(REC, <tmp>/r)` with `mkdir r`, `write_text run.json`; `report.write_suite_report(SuiteResult(SID, (REC,)), <tmp>/SID)` with `mkdir SID`, `write_text report.md`; `executor.execute_run(<edit-ok spec>, FakeAdapter("edit"), {}, <tmp>, <fixed now>)` with `write_text harness.stdout`, `open telemetry.jsonl` | Raises the module's subclass: `CatalogError` (catalog), `SandboxError` (sandbox), `TelemetryError` (telemetry and the `execute_run` telemetry entry), `ReportError` (report and the `execute_run` captured-output entry); never `OSError`. `str(err)` contains `name` (the path, or the Docker verb) | `conventions.md` Errors; `interfaces/bench/{catalog,sandbox,telemetry,report,executor}.py` docstrings; `interfaces/bench/errors.py` |
+| MAP-02 | `cli.main` | `bench.executor.execute_run` replaced by a function returning `REC`. `main(["run", *selector, "--harness", "fake"], {"BENCH_CATALOG_DIR": str(TEST_CATALOG), "BENCH_RUNS_DIR": str(<tmp>)}, out, err, {"fake": FakeAdapter("edit")}, clock)`, one entry per: `--probes` with `stat probes`, `iterdir probes`; `--probe edit-ok` with `open probe.toml`, `mkdir SID`, `write_text report.md`; `--probe edit-ok` with `out = BROKEN_OUT` (buffered write) and with `out = FULL_OUT` (flush) | Returns `1`. After removing the progress lines `bench: edit-ok-r1 started` and `bench: edit-ok-r1 pass`, `err` holds exactly one line; it starts `bench: ` and is the last line of `err`. `"Traceback" not in err.getvalue()` | `conventions.md` Errors and Output (I/O policy); `cli.main` docstring |
+| MAP-03 | `cli.entry` | `sys.argv = ["bench", "--help"]`; `sys.stdout = FULL_OUT`; `sys.stderr = io.StringIO()`; one entry as is (`dup2` of the null device fails on a stream with no descriptor), one with `os.open(os.devnull, ...)` raising `PermissionError` | Raises `SystemExit` with code `1`; stderr is exactly `bench: cannot write to stdout: No space left on device\n` | `cli.entry` docstring (shutdown flush); `conventions.md` Errors |
