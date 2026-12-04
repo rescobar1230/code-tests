@@ -28,7 +28,7 @@ Profile `python-cli` applies. The rules below restate it where a reviewer checks
 - Every `subprocess.run` passes `check=False`, `capture_output=True`, `text=True`, `encoding="utf-8"`, `errors="replace"`, and an explicit `timeout`. This holds for `src/` and every test except the `sub` rows of `tests/cli.md`.
 - The `sub` rows of `tests/cli.md` compare bytes and are exempt from the rule above: they call `subprocess.run` as that Sheet's Literals fix it (`check=False` and an explicit `timeout`, no `text`, `encoding`, or `errors`).
 - A secret is passed to `docker run` as `-e NAME` with the value only in the child process environment (`env=`), never in `argv`.
-- Every resource a Run creates carries the label `bench.run=<run_id>`.
+- Every resource a Run creates carries the label `bench.run=<suite_id>/<run_id>` and is named `bench-<suite_id>-<run_id>` (network) or `bench-<suite_id>-<run_id>-<role>` (container; role `collector`, `proxy`, `harness`, or `check`).
 - Harness, Check, and collector containers run as the host uid and gid (`--user <os.getuid()>:<os.getgid()>`). The proxy container runs with its image's default user: its entrypoint switches to the owner of the mounted CA directory, which the sandbox creates as the host user.
 
 ## Configuration and environment
