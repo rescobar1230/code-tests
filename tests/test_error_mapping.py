@@ -156,7 +156,7 @@ class _OfflineSandbox:
 
 
 def _sandbox(run_dir: Path) -> Sandbox:
-    return Sandbox("map-r1", RunPaths.under(run_dir), Path(__file__).parent)
+    return Sandbox(SID, "map-r1", RunPaths.under(run_dir), Path(__file__).parent)
 
 
 def _list_probes(tmp_path: Path) -> object:
