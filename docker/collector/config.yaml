@@ -1,0 +1,24 @@
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+  file_log:
+    include: [/out/egress.jsonl]
+    start_at: beginning
+    operators:
+      - type: json_parser
+exporters:
+  file:
+    path: /out/telemetry.jsonl
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      exporters: [file]
+    metrics:
+      receivers: [otlp]
+      exporters: [file]
+    logs:
+      receivers: [otlp, file_log]
+      exporters: [file]
