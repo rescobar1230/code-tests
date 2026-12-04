@@ -80,7 +80,7 @@ def execute_run(
     check_secrets(adapter.required_secrets, environ)
     paths = RunPaths.under(spec.run_dir)
     started_at = now()
-    with Sandbox(spec.run_id, paths, assets_dir) as sandbox:
+    with Sandbox(spec.suite_id, spec.run_id, paths, assets_dir) as sandbox:
         sandbox.seed_worktree(spec.probe.fixture_dir)
         harness = sandbox.run_harness(
             adapter.invocation(spec.probe.prompt, sandbox.context()),

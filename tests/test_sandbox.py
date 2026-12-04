@@ -1,4 +1,4 @@
-"""Rows SBX-01 to SBX-33: the Docker sandbox lifecycle."""
+"""Rows SBX-01 to SBX-37: the Docker sandbox lifecycle."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ import stat
 import subprocess
 import threading
 import time
+from collections.abc import Mapping
 from pathlib import Path
 
 import pytest
@@ -31,6 +32,7 @@ EDIT_OK_SPEC = ProbeSpec(
     check_command="bash check.sh",
 )
 ENV = dict(os.environ)
+SUITE = "20261204T014208Z"
 
 
 def _docker_raw(*args: str) -> subprocess.CompletedProcess[str]:
@@ -66,7 +68,7 @@ def _host_process_args() -> str:
 
 
 def _sbx(run_id: str, tmp_path: Path) -> Sandbox:
-    return Sandbox(run_id, RunPaths.under(tmp_path / run_id), repo_root())
+    return Sandbox(SUITE, run_id, RunPaths.under(tmp_path / run_id), repo_root())
 
 
 def _inv(script: str) -> HarnessInvocation:
@@ -78,7 +80,7 @@ def _ps(run_id: str) -> str:
         "ps",
         "-a",
         "--filter",
-        f"label=bench.run={run_id}",
+        f"label=bench.run={SUITE}/{run_id}",
         "--format",
         "{{.Names}}",
     ).stdout.strip()
@@ -89,7 +91,7 @@ def _nets(run_id: str) -> str:
         "network",
         "ls",
         "--filter",
-        f"label=bench.run={run_id}",
+        f"label=bench.run={SUITE}/{run_id}",
         "--format",
         "{{.Name}}",
     ).stdout.strip()
@@ -176,10 +178,10 @@ def test_sbx_06_enter_creates_layout_and_containers(
         assert ca.read_text(encoding="utf-8").splitlines()[0] == "-----BEGIN CERTIFICATE-----"
         assert ca.stat().st_uid == os.getuid()
         assert sorted(_ps("sbx-06").split()) == [
-            "bench-sbx-06-collector",
-            "bench-sbx-06-proxy",
+            f"bench-{SUITE}-sbx-06-collector",
+            f"bench-{SUITE}-sbx-06-proxy",
         ]
-        assert _nets("sbx-06") == "bench-sbx-06"
+        assert _nets("sbx-06") == f"bench-{SUITE}-sbx-06"
 
 
 @pytest.mark.docker
@@ -191,25 +193,25 @@ def test_sbx_07_network_is_internal_and_proxy_has_bridge(
         internal = _docker(
             "network",
             "inspect",
-            "bench-sbx-07",
+            f"bench-{SUITE}-sbx-07",
             "--format",
             "{{.Internal}}",
         ).stdout.strip()
         proxy = _docker(
             "inspect",
-            "bench-sbx-07-proxy",
+            f"bench-{SUITE}-sbx-07-proxy",
             "--format",
             "{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}",
         ).stdout.split()
         collector = _docker(
             "inspect",
-            "bench-sbx-07-collector",
+            f"bench-{SUITE}-sbx-07-collector",
             "--format",
             "{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}",
         ).stdout.split()
         assert internal == "true"
-        assert sorted(proxy) == ["bench-sbx-07", "bridge"]
-        assert sorted(collector) == ["bench-sbx-07"]
+        assert sorted(proxy) == [f"bench-{SUITE}-sbx-07", "bridge"]
+        assert sorted(collector) == [f"bench-{SUITE}-sbx-07"]
 
 
 @pytest.mark.docker
@@ -362,11 +364,11 @@ def test_sbx_14_secret_never_appears_in_process_arguments(
         names = _docker(
             "ps",
             "--filter",
-            "name=bench-sbx-14-harness",
+            f"name=bench-{SUITE}-sbx-14-harness",
             "--format",
             "{{.Names}}",
         ).stdout.split()
-        if "bench-sbx-14-harness" in names:
+        if f"bench-{SUITE}-sbx-14-harness" in names:
             seen = True
             break
         time.sleep(0.2)
@@ -435,7 +437,7 @@ def test_sbx_17_harness_cap_kills_container(
         assert result.stdout == "started\n"
         assert 2 <= result.seconds < 30
         assert elapsed < 30
-    assert _docker("ps", "-a", "--filter", "name=bench-sbx-17-harness", "-q").stdout == ""
+    assert _docker("ps", "-a", "--filter", f"name=bench-{SUITE}-sbx-17-harness", "-q").stdout == ""
 
 
 @pytest.mark.docker
@@ -465,7 +467,7 @@ def test_sbx_19_check_passes_on_correct_answer(
         assert result.exit_code == 0
         assert result.stdout == ""
         assert result.timed_out is False
-    assert _docker("ps", "-a", "--filter", "name=bench-sbx-19-check", "-q").stdout == ""
+    assert _docker("ps", "-a", "--filter", f"name=bench-{SUITE}-sbx-19-check", "-q").stdout == ""
 
 
 @pytest.mark.docker
@@ -559,7 +561,7 @@ def test_sbx_24_exit_removes_resources_but_keeps_run_dir(
         assert sandbox.run_harness(_inv("true"), 30, ENV).exit_code == 0
     assert _ps("sbx-24") == ""
     assert _nets("sbx-24") == ""
-    assert _docker("network", "ls", "--filter", "name=bench-sbx-24", "-q").stdout == ""
+    assert _docker("network", "ls", "--filter", f"name=bench-{SUITE}-sbx-24", "-q").stdout == ""
     assert paths.run_dir.exists()
     assert paths.worktree.exists()
     assert paths.telemetry_file.exists()
@@ -606,7 +608,7 @@ def test_sbx_27_enter_reports_missing_bind_source_and_cleans_up(
     assets = tmp_path / "no-assets"
     assets.mkdir()
     paths = RunPaths.under(tmp_path / "sbx-27")
-    with pytest.raises(SandboxError) as excinfo, Sandbox("sbx-27", paths, assets):
+    with pytest.raises(SandboxError) as excinfo, Sandbox(SUITE, "sbx-27", paths, assets):
         pass
     message = str(excinfo.value)
     assert "run" in message
@@ -696,7 +698,7 @@ def test_sbx_30_seed_worktree_maps_copy_failure(tmp_path: Path) -> None:
 def test_sbx_31_enter_creates_run_dir_first(tmp_path: Path) -> None:
     (tmp_path / "file").write_text("x\n", encoding="utf-8")
     paths = RunPaths.under(tmp_path / "file" / "sbx-31")
-    with pytest.raises(SandboxError) as excinfo, Sandbox("sbx-31", paths, repo_root()):
+    with pytest.raises(SandboxError) as excinfo, Sandbox(SUITE, "sbx-31", paths, repo_root()):
         pass
     assert str(excinfo.value) == (
         f"create {paths.run_dir}: [Errno 20] Not a directory: '{paths.run_dir}'"
@@ -707,7 +709,7 @@ def test_sbx_31_enter_creates_run_dir_first(tmp_path: Path) -> None:
 def test_sbx_32_enter_refuses_existing_run_dir(tmp_path: Path) -> None:
     paths = RunPaths.under(tmp_path / "sbx-32")
     paths.run_dir.mkdir()
-    with pytest.raises(SandboxError) as excinfo, Sandbox("sbx-32", paths, repo_root()):
+    with pytest.raises(SandboxError) as excinfo, Sandbox(SUITE, "sbx-32", paths, repo_root()):
         pass
     assert str(excinfo.value) == (
         f"create {paths.run_dir}: [Errno 17] File exists: '{paths.run_dir}'"
@@ -723,14 +725,108 @@ def test_sbx_33_refused_enter_keeps_running_sandbox(
     harness_image: None,
 ) -> None:
     paths = RunPaths.under(tmp_path / "sbx-33")
-    with Sandbox("sbx-33", paths, repo_root()):
-        with pytest.raises(SandboxError) as excinfo, Sandbox("sbx-33", paths, repo_root()):
+    with Sandbox(SUITE, "sbx-33", paths, repo_root()):
+        with pytest.raises(SandboxError) as excinfo, Sandbox(SUITE, "sbx-33", paths, repo_root()):
             pass
         assert str(excinfo.value) == (
             f"create {paths.run_dir}: [Errno 17] File exists: '{paths.run_dir}'"
         )
         assert sorted(_ps("sbx-33").split()) == [
-            "bench-sbx-33-collector",
-            "bench-sbx-33-proxy",
+            f"bench-{SUITE}-sbx-33-collector",
+            f"bench-{SUITE}-sbx-33-proxy",
         ]
-        assert _nets("sbx-33") == "bench-sbx-33"
+        assert _nets("sbx-33") == f"bench-{SUITE}-sbx-33"
+
+
+class _FakeDocker:
+    """Record every ``docker`` argv and answer it without a daemon."""
+
+    def __init__(self, paths: RunPaths, *, collector_ready: bool = True) -> None:
+        self.calls: list[list[str]] = []
+        self._paths = paths
+        self._collector_ready = collector_ready
+
+    def __call__(
+        self,
+        args: list[str],
+        *,
+        timeout: float,
+        environ: Mapping[str, str] | None = None,
+    ) -> subprocess.CompletedProcess[str]:
+        self.calls.append(list(args))
+        stdout = ""
+        stderr = ""
+        if args[0] == "start" and args[1].endswith("-proxy"):
+            (self._paths.ca_dir / "mitmproxy-ca-cert.pem").write_text("ca\n", encoding="utf-8")
+        elif args[0] == "logs" and args[1].endswith("-collector"):
+            stderr = "info\tservice.go:258\tEverything is ready.\n" if self._collector_ready else ""
+        elif args[0] == "wait":
+            stdout = "0\n"
+        elif args[:2] == ["ps", "-aq"]:
+            stdout = "c1\nc2\n"
+        elif args[:3] == ["network", "ls", "-q"]:
+            stdout = "n1\n"
+        return subprocess.CompletedProcess(["docker", *args], 0, stdout, stderr)
+
+
+def _fake_docker(
+    monkeypatch: pytest.MonkeyPatch, paths: RunPaths, *, collector_ready: bool = True
+) -> _FakeDocker:
+    fake = _FakeDocker(paths, collector_ready=collector_ready)
+    monkeypatch.setattr(bench.sandbox, "_docker", fake)
+    return fake
+
+
+def test_sbx_34_every_labelled_or_named_argv_carries_the_suite_id(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    paths = RunPaths.under(tmp_path / "sbx-34")
+    fake = _fake_docker(monkeypatch, paths)
+    with Sandbox(SUITE, "sbx-34", paths, repo_root()) as sandbox:
+        sandbox.run_harness(_inv("true"), 30, ENV)
+        sandbox.run_check(EDIT_OK_SPEC)
+    flagged = [argv for argv in fake.calls if {"--label", "--name", "--filter"} & set(argv)]
+    assert len(flagged) == 7
+    for argv in flagged:
+        assert any(SUITE in arg for arg in argv), argv
+
+
+def test_sbx_35_enter_waits_for_collector_before_harness_starts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    paths = RunPaths.under(tmp_path / "sbx-35")
+    fake = _fake_docker(monkeypatch, paths)
+    collector = f"bench-{SUITE}-sbx-35-collector"
+    harness = f"bench-{SUITE}-sbx-35-harness"
+    with Sandbox(SUITE, "sbx-35", paths, repo_root()) as sandbox:
+        sandbox.run_harness(_inv("true"), 30, ENV)
+    started = next(i for i, argv in enumerate(fake.calls) if argv[0] == "run")
+    polled = fake.calls.index(["logs", collector])
+    created = next(
+        i for i, argv in enumerate(fake.calls) if argv[0] == "create" and harness in argv
+    )
+    assert started < polled < created
+
+
+def test_sbx_36_enter_raises_when_collector_never_ready(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(bench.sandbox, "COLLECTOR_WAIT_SECONDS", 0.5)
+    paths = RunPaths.under(tmp_path / "sbx-36")
+    fake = _fake_docker(monkeypatch, paths, collector_ready=False)
+    started = time.monotonic()
+    with pytest.raises(SandboxError) as excinfo, Sandbox(SUITE, "sbx-36", paths, repo_root()):
+        pass
+    assert time.monotonic() - started < 10
+    assert f"bench-{SUITE}-sbx-36-collector" in str(excinfo.value)
+    assert not any(argv[0] == "create" for argv in fake.calls)
+    assert ["network", "rm", "n1"] in fake.calls
+
+
+@pytest.mark.docker
+def test_sbx_37_real_collector_is_ready_when_enter_returns(
+    tmp_path: Path, harness_image: None
+) -> None:
+    with _sbx("sbx-37", tmp_path):
+        logs = _docker("logs", f"bench-{SUITE}-sbx-37-collector")
+        assert "Everything is ready" in logs.stdout + logs.stderr
